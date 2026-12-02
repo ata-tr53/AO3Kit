@@ -11,7 +11,7 @@ import OSLog
 
 @Observable
 public final class AO3Client: Sendable {
-    public static let version = AO3KitVersion(0, 1, 0)
+    public static let version = AO3KitVersion(0, 1, 1)
     
     internal let session: URLSession
     internal let userAgent: String

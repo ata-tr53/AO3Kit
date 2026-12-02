@@ -44,7 +44,7 @@ public extension AO3Parser {
     // MARK: - People Search Parser
     
     static func parsePeopleSearchResults(html: String) throws -> [AO3PersonSearchResult] {
-        try parseElements(html: html, selector: "ol.pseud.index.group > li.user.pseud") { element in
+        try parseElements(html: html, selector: "ol.pseud.index > li.user.pseud, ul.pseud.index > li.user.pseud") { element in
             let icon = parseImage(from: try element.select("div.icon img").first())
             guard let authorLink = parseAuthorLink(
                 from: try element.select("h4.heading a").first(),

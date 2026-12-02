@@ -11,7 +11,7 @@ import SwiftSoup
 public extension AO3Parser {
     
     static func parseMutedOrBlockedUsers(html: String) throws -> [AO3MutedBlockedLink] {
-        try parseElements(html: html, selector: "ul.pseud.index li.user.pseud.blurb") { element in
+        try parseElements(html: html, selector: "ul.pseud.index li.user.blurb, ol.pseud.index li.user.blurb, li.user.pseud.blurb") { element in
             let profilePicture = parseImage(from: try element.select("div.icon img").first())
             guard let authorLink = parseAuthorLink(
                 from: try element.select("div.header h4.heading a").first(),

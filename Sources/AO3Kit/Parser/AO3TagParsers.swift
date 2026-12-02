@@ -73,7 +73,7 @@ public extension AO3Parser {
     // MARK: - Media Categories Parser (/media)
 
     static func parseMediaCategories(html: String) throws -> [AO3MediaCategory] {
-        try parseElements(html: html, selector: "ol.media.index > li.medium.listbox") { element in
+        try parseElements(html: html, selector: "ul.media.index > li.medium.listbox, ol.media.index > li.medium.listbox, li.medium.listbox") { element in
             guard let headingLink = try element.select("h3.heading a").first(),
                   let name = try? headingLink.text().trimmingCharacters(in: .whitespacesAndNewlines),
                   let href = try? headingLink.attr("href"),
@@ -90,7 +90,7 @@ public extension AO3Parser {
                 rawMediaID = name
             }
 
-            let fandomItems = (try? element.select("ol.index li").array()) ?? []
+            let fandomItems = (try? element.select("ol.index li, ul.index li").array()) ?? []
             let featured = fandomItems.compactMap(parseFandomListItem)
 
             return AO3MediaCategory(
@@ -104,7 +104,7 @@ public extension AO3Parser {
     // MARK: - Fandoms Directory Parser (/media/:id/fandoms & /fandoms/unassigned)
 
     static func parseFandomsDirectory(html: String) throws -> [AO3FandomEntry] {
-        try parseElements(html: html, selector: "ol.alphabet.fandom.index li.letter ul.tags li, ol.fandom.index li") { element in
+        try parseElements(html: html, selector: "ol.alphabet.fandom.index li.letter ul.tags li, ol.fandom.index li, ul.fandom.index li") { element in
             parseFandomListItem(element)
         }
     }

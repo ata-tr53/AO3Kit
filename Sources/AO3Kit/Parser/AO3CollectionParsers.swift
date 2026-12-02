@@ -112,7 +112,7 @@ public extension AO3Parser {
     // MARK: - Collection Prompts / Requests Parser
 
     static func parseCollectionPrompts(html: String) throws -> [AO3CollectionPrompt] {
-        try parseElements(html: html, selector: "ul.prompt.index.group > li.prompt.blurb.group") { element in
+        try parseElements(html: html, selector: "ol.prompt.index > li.prompt.blurb, ul.prompt.index > li.prompt.blurb") { element in
             let rawID = element.id().replacingOccurrences(of: "prompt_", with: "")
             let inputID = element.firstAttr("input[name='prompt_id']", "value")
             guard let promptID = Int(rawID) ?? inputID.flatMap(Int.init) else { return nil }

@@ -11,7 +11,7 @@ import SwiftSoup
 public extension AO3Parser {
 
     static func parseSkins(html: String) throws -> [AO3Skin] {
-        try parseElements(html: html, selector: "ol.skin.index li.skin.blurb") { element in
+        try parseElements(html: html, selector: "ul.skin.index li.blurb, ol.skin.index li.blurb, li.skins.blurb, li.skin.blurb") { element in
             guard let titleLink = try element.select("h4.heading a[href^='/skins/']").first(),
                   let href = try? titleLink.attr("href"),
                   let idStr = href.split(separator: "/").last,
@@ -44,7 +44,7 @@ public extension AO3Parser {
             let title = doc.firstText("div.skin.primary.header h2.heading, h2.heading") ?? "Skin \(id)"
             let author = doc.firstText("h3.byline a[rel=author], dl.meta dd.author a, h3.byline")
             let description = extractText(from: try doc.select("div.skin blockquote.userstuff, div.description blockquote.userstuff").first())
-            let css = (try? doc.select("div.css.module pre, div.css blockquote pre, pre.css").first()?.text()) ?? ""
+            let css = (try? doc.select("div.css.module pre, div.css blockquote pre, pre.css, blockquote.css, div.css.module blockquote").first()?.text()) ?? ""
             let icon = parseImage(from: try doc.select("div.primary.header img.icon, div.icon img").first())
 
             let typeText = (doc.firstText("p.type, dl.meta dd.type") ?? "").lowercased()
