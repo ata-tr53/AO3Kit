@@ -1,5 +1,8 @@
 #   AO3Kit
 
+[![release](https://img.shields.io/github/v/release/ata-tr53/AO3Kit)](https://github.com/ata-tr53/AO3Kit/releases)
+[![license](https://img.shields.io/github/license/ata-tr53/AO3Kit)](LICENSE)
+
 A modern, Swift 6 native client library for [Archive of Our Own (AO3)](https://archiveofourown.org), built with strict concurrency (`ApproachableConcurrency`), structured caching, adaptive rate limiting, and full route coverage.
 
 > **Disclaimer:** AO3Kit is an unofficial, independent library and is not affiliated with, endorsed by, or maintained by the Organization for Transformative Works (OTW) or Archive of Our Own.
