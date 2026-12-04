@@ -12,5 +12,6 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: SwiftyLab/setup-swift@latest
       - name: Build on macOS
         run: swift build
