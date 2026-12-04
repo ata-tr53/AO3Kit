@@ -4,6 +4,10 @@
 [![license](https://img.shields.io/github/license/ata-tr53/AO3Kit)](LICENSE)
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fata-tr53%2FAO3Kit%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/ata-tr53/AO3Kit)
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fata-tr53%2FAO3Kit%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/ata-tr53/AO3Kit)
+[![CI (macOS)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-macos.yml)
+[![CI (Linux)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-linux.yml/badge.svg)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-linux.yml)
+[![CI (Android)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-android.yml/badge.svg)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-android.yml)
+
 
 A modern, Swift 6 native client library for [Archive of Our Own (AO3)](https://archiveofourown.org), built with strict concurrency (`ApproachableConcurrency`), structured caching, adaptive rate limiting, and full route coverage.
 
