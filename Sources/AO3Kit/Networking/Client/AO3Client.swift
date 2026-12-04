@@ -31,7 +31,7 @@ public final class AO3Client: Sendable {
     
     public init(
         session: URLSession = .shared,
-        userAgent: String = "AO3Kit/\(AO3Client.version) (Compatible; iOS/macOS)",
+        userAgent: AO3UserAgent = .default,
         bypassAdultBlock: Bool = true,
         cache: AO3Cache = AO3Cache(
             storageStrategy: .memoryOnly,
@@ -45,7 +45,7 @@ public final class AO3Client: Sendable {
         cullRequestsOnOutage: Bool = true
     ) {
         self.session = session
-        self.userAgent = userAgent
+        self.userAgent = userAgent.value
         self.bypassAdultBlock = bypassAdultBlock
         self.cache = cache
         self.imageStore = imageStore
@@ -63,6 +63,31 @@ public final class AO3Client: Sendable {
                 self.session.configuration.httpCookieStorage?.setCookie(adultCookie)
             }
         }
+    }
+
+    public convenience init(
+        session: URLSession = .shared,
+        userAgent: String,
+        bypassAdultBlock: Bool = true,
+        cache: AO3Cache = AO3Cache(
+            storageStrategy: .memoryOnly,
+            memoryCountLimit: 20
+        ),
+        imageStore: AO3ImageStore = AO3ImageStore(
+            storageStrategy: .both,
+            memoryCountLimit: 50,
+            diskByteLimit: 100 * 1024 * 1024
+        ),
+        cullRequestsOnOutage: Bool = true
+    ) {
+        self.init(
+            session: session,
+            userAgent: AO3UserAgent(rawValue: userAgent),
+            bypassAdultBlock: bypassAdultBlock,
+            cache: cache,
+            imageStore: imageStore,
+            cullRequestsOnOutage: cullRequestsOnOutage
+        )
     }
     
     static internal let validHosts: Set<String> = [
