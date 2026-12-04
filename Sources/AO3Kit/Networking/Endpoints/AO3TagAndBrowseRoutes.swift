@@ -8,7 +8,7 @@
 import Foundation
 
 // MARK: - Tag Routes
-public enum AO3TagsCollectionRoute: Equatable, Sendable {
+public enum AO3TagsCollectionRoute: AO3EndpointRoute {
     case index, new, showHidden
 
     public var pathSuffix: String {
@@ -20,7 +20,7 @@ public enum AO3TagsCollectionRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3TagRoute: Equatable, Sendable {
+public enum AO3TagRoute: AO3EndpointRoute {
     case main
     case edit
     case feed(atom: Bool = false)
@@ -75,7 +75,7 @@ public extension AO3TagRoute {
 }
 
 // MARK: - Autocomplete (All 21 Actions in routes.txt)
-public enum AO3AutocompleteType: Equatable, Sendable {
+public enum AO3AutocompleteType: Equatable, Sendable, Codable, Hashable {
     case pseud, tag, fandom, character, relationship, freeform
     case characterInFandom, relationshipInFandom, tagsInSets
     case associatedTags, noncanonicalTag, collectionTitle
@@ -140,7 +140,7 @@ public enum AO3AutocompleteType: Equatable, Sendable {
 }
 
 // MARK: - Media, Fandoms, Wrangling & Tag Sets
-public enum AO3MediaRoute: Equatable, Sendable {
+public enum AO3MediaRoute: AO3EndpointRoute {
     case index, new
     case show(id: String)
     case edit(id: String)
@@ -157,7 +157,7 @@ public enum AO3MediaRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3FandomRoute: Equatable, Sendable {
+public enum AO3FandomRoute: AO3EndpointRoute {
     case index, new, unassigned
     case show(id: String)
     case edit(id: String)
@@ -175,7 +175,7 @@ public enum AO3FandomRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3TagWranglingRoute: Equatable, Sendable {
+public enum AO3TagWranglingRoute: AO3EndpointRoute {
     case index, new, wrangle
     case show(id: Int)
     case edit(id: Int)
@@ -191,7 +191,7 @@ public enum AO3TagWranglingRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3TagWranglerRoute: Equatable, Sendable {
+public enum AO3TagWranglerRoute: AO3EndpointRoute {
     case index, new
     case show(id: String)
     case edit(id: String)
@@ -208,7 +208,7 @@ public enum AO3TagWranglerRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3UnsortedTagsRoute: Equatable, Sendable {
+public enum AO3UnsortedTagsRoute: AO3EndpointRoute {
     case index, new, massUpdate
     case show(id: Int)
     case edit(id: Int)
@@ -224,7 +224,7 @@ public enum AO3UnsortedTagsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3TagSetRoute: Equatable, Sendable {
+public enum AO3TagSetRoute: AO3EndpointRoute {
     case index, new, showOptions
     case show(id: Int)
     case edit(id: Int)
@@ -250,7 +250,7 @@ public enum AO3TagSetRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3TagSetNominationsRoute: Equatable, Sendable {
+public enum AO3TagSetNominationsRoute: AO3EndpointRoute {
     case index, new, updateMultiple, destroyMultiple, confirmDestroyMultiple
     case show(id: Int)
     case edit(id: Int)
@@ -270,12 +270,12 @@ public enum AO3TagSetNominationsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3TagWranglingRequestsRoute: Equatable, Sendable {
+public enum AO3TagWranglingRequestsRoute: AO3EndpointRoute {
     case index, updateMultiple
     public var pathSuffix: String { self == .updateMultiple ? "/update_multiple" : "" }
 }
 
-public enum AO3ManagedArticleRoute: Equatable, Sendable {
+public enum AO3ManagedArticleRoute: AO3EndpointRoute {
     case index, new, manage, updatePositions
     case show(id: Int), edit(id: Int), confirmDelete(id: Int)
 

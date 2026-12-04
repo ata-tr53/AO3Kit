@@ -6,6 +6,9 @@
 //
 
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
 
 internal final class AO3TagFeedParser: NSObject, XMLParserDelegate {
     private let parser: XMLParser
@@ -39,7 +42,7 @@ internal final class AO3TagFeedParser: NSObject, XMLParserDelegate {
     }
 
     func parse() throws -> AO3TagFeed {
-        parser.parse()
+        _ = parser.parse()
         if let error = parseError ?? parser.parserError {
             throw error
         }

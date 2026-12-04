@@ -121,7 +121,6 @@ public struct AO3CollectionsAPI: Sendable {
     ) async throws -> [AO3FandomEntry] {
         try await client.fetchCachedItem(
             endpoint: .collection(name: collectionID, route: .fandoms),
-            cacheKey: "collection_fandoms_\(collectionID)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseFandomsDirectory(html: html)
@@ -141,7 +140,6 @@ public struct AO3CollectionsAPI: Sendable {
     ) async throws -> [AO3FandomEntry] {
         try await client.fetchCachedItem(
             endpoint: .collection(name: collectionID, route: .tags),
-            cacheKey: "collection_tags_\(collectionID)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseCollectionTags(html: html)

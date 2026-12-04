@@ -58,8 +58,8 @@ internal extension AO3Client {
     func blockUser<User: AO3Blockable>(target: User) async throws {
         let currentUser = try await resolveCurrentUsername()
         
-        await self.cache.invalidate(containing: target.username)
-        await self.cache.invalidate(containing: "blocked")
+        await self.cache.invalidate(for: .user(username: currentUser, route: .blocked))
+        await self.cache.invalidate(for: .user(username: target.username, route: .profile), minimumRelation: .secondary)
         
         try await self.blockUser(currentUser: currentUser, targetUser: target.username)
     }
@@ -68,8 +68,8 @@ internal extension AO3Client {
         guard let actionID = target.unblockActionID else { throw AO3ClientError.invalidEndpoint }
         let currentUser = try await resolveCurrentUsername()
         
-        await self.cache.invalidate(containing: target.username)
-        await self.cache.invalidate(containing: "blocked")
+        await self.cache.invalidate(for: .user(username: currentUser, route: .blocked))
+        await self.cache.invalidate(for: .user(username: target.username, route: .profile), minimumRelation: .secondary)
         
         try await self.unblockUser(currentUser: currentUser, actionID: actionID)
     }
@@ -89,8 +89,8 @@ internal extension AO3Client {
     func muteUser<User: AO3Mutable>(target: User) async throws {
         let currentUser = try await resolveCurrentUsername()
         
-        await self.cache.invalidate(containing: target.username)
-        await self.cache.invalidate(containing: "muted")
+        await self.cache.invalidate(for: .user(username: currentUser, route: .muted))
+        await self.cache.invalidate(for: .user(username: target.username, route: .profile), minimumRelation: .secondary)
         
         try await self.muteUser(currentUser: currentUser, targetUser: target.username)
     }
@@ -99,8 +99,8 @@ internal extension AO3Client {
         guard let actionID = target.unmuteActionID else { throw AO3ClientError.invalidEndpoint }
         let currentUser = try await resolveCurrentUsername()
         
-        await self.cache.invalidate(containing: target.username)
-        await self.cache.invalidate(containing: "muted")
+        await self.cache.invalidate(for: .user(username: currentUser, route: .muted))
+        await self.cache.invalidate(for: .user(username: target.username, route: .profile), minimumRelation: .secondary)
         
         try await self.unmuteUser(currentUser: currentUser, actionID: actionID)
     }

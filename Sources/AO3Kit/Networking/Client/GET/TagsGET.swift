@@ -27,7 +27,6 @@ internal extension AO3Client {
     ) async throws -> AO3TagFeed {
         try await fetchCachedItem(
             endpoint: .tag(name: String(tagID), route: .feed(atom: true)),
-            cacheKey: "tag_feed_\(tagID)",
             headers: ["Accept": "application/atom+xml, application/xml, text/xml"],
             fallbackStrategy: fallbackStrategy
         ) { xmlString in
@@ -51,7 +50,6 @@ internal extension AO3Client {
         }
         return try await fetchCachedItem(
             url: feedURL,
-            cacheKey: "tag_feed_name_\(tagName)",
             headers: ["Accept": "application/atom+xml, application/xml, text/xml"],
             fallbackStrategy: fallbackStrategy
         ) { xmlString in
@@ -67,7 +65,6 @@ internal extension AO3Client {
     ) async throws -> [AO3MediaCategory] {
         try await fetchCachedItem(
             endpoint: .media(.index),
-            cacheKey: "media_categories",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseMediaCategories(html: html)
@@ -80,7 +77,6 @@ internal extension AO3Client {
     ) async throws -> [AO3FandomEntry] {
         try await fetchCachedItem(
             endpoint: .media(.fandoms(mediaID: mediaID, action: .index)),
-            cacheKey: "media_fandoms_\(mediaID)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseFandomsDirectory(html: html)
@@ -118,7 +114,6 @@ internal extension AO3Client {
     ) async throws -> [AO3Language] {
         try await fetchCachedItem(
             endpoint: .language(.index),
-            cacheKey: "ao3_languages",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseLanguages(html: html)

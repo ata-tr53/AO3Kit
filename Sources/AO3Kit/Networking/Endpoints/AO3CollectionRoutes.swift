@@ -8,7 +8,7 @@
 import Foundation
 
 // MARK: - Collection Routes
-public enum AO3CollectionsIndexRoute: Equatable, Sendable {
+public enum AO3CollectionsIndexRoute: AO3EndpointRoute {
     case index
     case new
     case listChallenges
@@ -26,7 +26,7 @@ public enum AO3CollectionsIndexRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CollectionRoute: Equatable, Sendable {
+public enum AO3CollectionRoute: AO3EndpointRoute {
     case main
     case edit
     case confirmDelete
@@ -215,7 +215,7 @@ public extension AO3CollectionRoute {
     static var collections: AO3CollectionRoute { .collections(.index) }
 }
 
-public enum AO3CollectionSingletonRoute: Equatable, Sendable {
+public enum AO3CollectionSingletonRoute: AO3EndpointRoute {
     case show, new, edit, confirmDelete
     public var pathSuffix: String {
         switch self {
@@ -227,7 +227,7 @@ public enum AO3CollectionSingletonRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CollectionTagsRoute: Equatable, Sendable {
+public enum AO3CollectionTagsRoute: AO3EndpointRoute {
     case index, new
     case show(name: String)
     case edit(name: String)
@@ -244,7 +244,7 @@ public enum AO3CollectionTagsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CollectionPromptRoute: Equatable, Sendable {
+public enum AO3CollectionPromptRoute: AO3EndpointRoute {
     case new
     case show(id: Int)
     case edit(id: Int)
@@ -258,7 +258,7 @@ public enum AO3CollectionPromptRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CollectionParticipantsRoute: Equatable, Sendable {
+public enum AO3CollectionParticipantsRoute: AO3EndpointRoute {
     case index, add, join
     case item(id: Int)
 
@@ -272,7 +272,7 @@ public enum AO3CollectionParticipantsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CollectionItemsRoute: Equatable, Sendable {
+public enum AO3CollectionItemsRoute: AO3EndpointRoute {
     case index, new, updateMultiple
     case show(id: Int)
     case edit(id: Int)
@@ -288,7 +288,7 @@ public enum AO3CollectionItemsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CollectionSignupsRoute: Equatable, Sendable {
+public enum AO3CollectionSignupsRoute: AO3EndpointRoute {
     case index, new, summary
     case show(id: Int)
     case edit(id: Int)
@@ -306,7 +306,7 @@ public enum AO3CollectionSignupsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CollectionAssignmentsRoute: Equatable, Sendable {
+public enum AO3CollectionAssignmentsRoute: AO3EndpointRoute {
     case index, confirmPurge, generate, set, purge, sendOut, updateMultiple, defaultAll
     case show(id: Int)
     case `default`(id: Int)
@@ -327,7 +327,7 @@ public enum AO3CollectionAssignmentsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CollectionClaimsRoute: Equatable, Sendable {
+public enum AO3CollectionClaimsRoute: AO3EndpointRoute {
     case index, new, set, purge
     case show(id: Int)
     case edit(id: Int)
@@ -344,7 +344,7 @@ public enum AO3CollectionClaimsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CollectionPotentialMatchesRoute: Equatable, Sendable {
+public enum AO3CollectionPotentialMatchesRoute: AO3EndpointRoute {
     case index, new, generate, cancelGenerate, regenerateForSignup
     case show(id: Int)
     case edit(id: Int)

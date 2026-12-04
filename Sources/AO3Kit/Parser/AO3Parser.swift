@@ -7,17 +7,25 @@
 
 import SwiftSoup
 import Foundation
+#if canImport(OSLog)
 import OSLog
+#endif
 
 public struct AO3Parser {
     
-    /// Parses an HTML string into a SwiftSoup Document, runs `body`, and guarantees `doc.empty()` inside an autoreleasepool.
+    /// Parses an HTML string into a SwiftSoup Document, runs `body`, and guarantees `doc.empty()` (wrapped in an autoreleasepool on Apple platforms).
     internal static func withDocument<T>(html: String, _ body: (Document) throws -> T) throws -> T {
+        #if canImport(ObjectiveC)
         try autoreleasepool {
             let doc = try SwiftSoup.parse(html)
             defer { doc.empty() }
             return try body(doc)
         }
+        #else
+        let doc = try SwiftSoup.parse(html)
+        defer { doc.empty() }
+        return try body(doc)
+        #endif
     }
     
     /// Selects all matching elements in `html` and maps each element with `transform`, skipping individual failures.

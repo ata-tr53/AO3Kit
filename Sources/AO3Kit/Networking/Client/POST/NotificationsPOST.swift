@@ -39,7 +39,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
         
-        await cache.invalidate(containing: "inbox")
+        await cache.invalidate(for: .user(username: username, route: .inbox), minimumRelation: .secondary)
     }
 }
 

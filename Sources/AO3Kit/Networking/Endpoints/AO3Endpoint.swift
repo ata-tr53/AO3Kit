@@ -9,7 +9,7 @@ import Foundation
 
 // MARK: - Generic Rails Resource Helper
 
-public enum AO3ResourceAction<ID: Hashable & Sendable>: Equatable, Sendable {
+public enum AO3ResourceAction<ID: Hashable & Sendable & Codable>: AO3EndpointRoute, AO3Cachable {
     case index
     case new
     case show(id: ID)
@@ -37,7 +37,7 @@ public enum AO3ResourceAction<ID: Hashable & Sendable>: Equatable, Sendable {
 
 // MARK: - AO3Endpoint
 
-public enum AO3Endpoint: Equatable, Sendable {
+public enum AO3Endpoint: Equatable, Sendable, Hashable {
     // MARK: Core Member Domains
     case work(id: Int, route: AO3WorkRoute = .main)
     case user(username: String, route: AO3UserRoute = .profile)
@@ -304,7 +304,7 @@ public enum AO3Endpoint: Equatable, Sendable {
 }
 
 // MARK: - Simple Collection Route (index / new)
-public enum AO3SimpleCollectionRoute: Equatable, Sendable {
+public enum AO3SimpleCollectionRoute: AO3EndpointRoute {
     case index
     case new
 

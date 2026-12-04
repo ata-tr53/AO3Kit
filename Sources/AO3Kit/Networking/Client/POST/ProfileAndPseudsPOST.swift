@@ -45,7 +45,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/users/\(username)/profile")
+        await cache.invalidate(for: .user(username: username, route: .editProfile), minimumRelation: .secondary)
     }
 
     // MARK: - Pseuds
@@ -77,8 +77,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/users/\(username)/pseuds")
-        await cache.invalidate(containing: "/users/\(username)/profile")
+        await cache.invalidate(for: .user(username: username, route: .newPseud), minimumRelation: .secondary)
     }
 
     func updatePseud(named currentName: String, draft: AO3PseudDraft) async throws {
@@ -113,8 +112,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/users/\(username)/pseuds")
-        await cache.invalidate(containing: "/users/\(username)/profile")
+        await cache.invalidate(for: .user(username: username, route: .editPseud(name: currentName)), minimumRelation: .secondary)
     }
 
     func deletePseud(named name: String) async throws {
@@ -138,7 +136,6 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/users/\(username)/pseuds")
-        await cache.invalidate(containing: "/users/\(username)/profile")
+        await cache.invalidate(for: .user(username: username, route: .pseud(name: name)), minimumRelation: .secondary)
     }
 }

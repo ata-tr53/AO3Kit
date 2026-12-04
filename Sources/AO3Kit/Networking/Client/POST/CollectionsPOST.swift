@@ -27,7 +27,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: collectionID)
+        await cache.invalidate(for: .collection(name: collectionID, route: .participants(.index)), minimumRelation: .secondary)
     }
 
     func leaveCollection(id collectionID: String) async throws {
@@ -56,7 +56,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: collectionID)
+        await cache.invalidate(for: .collection(name: collectionID, route: .participants(.index)), minimumRelation: .secondary)
     }
 
     // MARK: - Collection Items Management
@@ -85,7 +85,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
+        await cache.invalidate(for: .work(id: workID, route: .collectionItems(.index)), minimumRelation: .secondary)
+        for collectionName in collectionNames {
+            await cache.invalidate(for: .collection(name: collectionName, route: .works(.index)), minimumRelation: .secondary)
+        }
     }
 
     func addBookmarkToCollections(bookmarkID: Int, collectionNames: [String]) async throws {
@@ -112,7 +115,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "bookmarks")
+        await cache.invalidate(for: .bookmarks(.collectionItems(bookmarkID: bookmarkID, action: .index)), minimumRelation: .secondary)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .bookmarks(.index)), minimumRelation: .secondary)
+        }
     }
 
     func updateUserCollectionItems(
@@ -155,6 +161,6 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "collection_items")
+        await cache.invalidate(for: .user(username: username, route: .collectionItems(.index)), minimumRelation: .secondary)
     }
 }

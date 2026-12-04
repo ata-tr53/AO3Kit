@@ -17,7 +17,6 @@ internal extension AO3Client {
     ) async throws -> [AO3RelatedWork] {
         try await fetchCachedItem(
             endpoint: .user(username: username, route: .relatedWorks(.index)),
-            cacheKey: "related_works_\(username)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseRelatedWorks(html: html)
@@ -46,7 +45,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "related_works")
+        await cache.invalidate(for: .user(username: username, route: .relatedWorks(.index)), minimumRelation: .secondary)
     }
 
     func removeRelatedWork(id relatedWorkID: Int) async throws {
@@ -70,7 +69,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "related_works")
+        await cache.invalidate(for: .user(username: username, route: .relatedWorks(.index)), minimumRelation: .secondary)
     }
 
     // MARK: - Co-Creator Requests (Creatorships)
@@ -81,7 +80,6 @@ internal extension AO3Client {
         let username = try await resolveCurrentUsername()
         return try await fetchCachedItem(
             endpoint: .user(username: username, route: .creatorships),
-            cacheKey: "creatorships_\(username)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseCoCreatorRequests(html: html)
@@ -115,7 +113,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "creatorships")
+        await cache.invalidate(for: .user(username: username, route: .creatorships), minimumRelation: .secondary)
     }
 
     // MARK: - Gifts
@@ -140,6 +138,6 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "gifts")
+        await cache.invalidate(for: .user(username: username, route: .gifts), minimumRelation: .secondary)
     }
 }

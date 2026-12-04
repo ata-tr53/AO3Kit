@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import CryptoKit
 
 public actor AO3ImageStore {
     
@@ -35,8 +34,10 @@ public actor AO3ImageStore {
         self.diskByteLimit = diskByteLimit
         self.memoryCache.countLimit = memoryCountLimit
         
-        let urls = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)
-        let cacheDir = urls[0].appendingPathComponent(diskDirectoryName)
+        let fallbackDir = fileManager.temporaryDirectory
+        let baseCacheDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? fallbackDir
+        let cacheDir = baseCacheDir.appendingPathComponent(diskDirectoryName)
         self.diskCacheURL = cacheDir
         
         if storageStrategy != .memoryOnly {
@@ -49,7 +50,7 @@ public actor AO3ImageStore {
     // MARK: - Read
     
     public func data(forKey key: String) -> Data? {
-        let nsKey = key as NSString
+        let nsKey = NSString(string: key)
         
         // 1. Check RAM
         if usesMemory, let memEntry = memoryCache.object(forKey: nsKey) {
@@ -80,7 +81,7 @@ public actor AO3ImageStore {
     // MARK: - Write
     
     public func store(_ data: Data, forKey key: String) {
-        let nsKey = key as NSString
+        let nsKey = NSString(string: key)
         
         if usesMemory {
             memoryCache.setObject(MemoryEntry(data: data), forKey: nsKey)
@@ -96,7 +97,7 @@ public actor AO3ImageStore {
     // MARK: - Deletion & Eviction
     
     public func delete(forKey key: String) {
-        memoryCache.removeObject(forKey: key as NSString)
+        memoryCache.removeObject(forKey: NSString(string: key))
         if usesDisk {
             let fileURL = diskCacheURL.appendingPathComponent(safeFileName(for: key))
             try? fileManager.removeItem(at: fileURL)
@@ -142,8 +143,6 @@ public actor AO3ImageStore {
     }
     
     private func safeFileName(for key: String) -> String {
-        let data = Data(key.utf8)
-        let hash = SHA256.hash(data: data)
-        return hash.compactMap { String(format: "%02x", $0) }.joined()
+        key.ao3CacheKeySafe.ao3BoundedCacheFileName
     }
 }

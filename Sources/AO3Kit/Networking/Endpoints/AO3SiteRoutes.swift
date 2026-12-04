@@ -8,7 +8,7 @@
 import Foundation
 
 // MARK: - Skins, FAQ, Abuse, Languages, Menus, Static, Errors
-public enum AO3SkinRoute: Equatable, Sendable {
+public enum AO3SkinRoute: AO3EndpointRoute {
     case index, new, unset
     case show(id: Int), edit(id: Int), preview(id: Int), set(id: Int), confirmDelete(id: Int)
 
@@ -26,7 +26,7 @@ public enum AO3SkinRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3FAQRoute: Equatable, Sendable {
+public enum AO3FAQRoute: AO3EndpointRoute {
     case index, new, manage, updatePositions
     case show(id: String), edit(id: String), confirmDelete(id: String)
     case questions(faqID: String, route: AO3ManagedArticleRoute)
@@ -45,12 +45,12 @@ public enum AO3FAQRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3AbuseReportRoute: Equatable, Sendable {
+public enum AO3AbuseReportRoute: AO3EndpointRoute {
     case create, new
     public var pathSuffix: String { self == .new ? "/new" : "" }
 }
 
-public enum AO3LanguageRoute: Equatable, Sendable {
+public enum AO3LanguageRoute: AO3EndpointRoute {
     case index, new
     case show(id: String), edit(id: String)
     case works(languageID: String, action: AO3ResourceAction<Int>)
@@ -68,11 +68,12 @@ public enum AO3LanguageRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3MenuRoute: String, Equatable, Sendable {
+public enum AO3MenuRoute: String, AO3EndpointRoute {
     case browse, fandoms, search, about
+    public var pathSuffix: String { "/\(self.rawValue)" }
 }
 
-public enum AO3StaticPage: String, Equatable, Sendable {
+public enum AO3StaticPage: String, AO3EndpointRoute {
     case search
     case content
     case privacy
@@ -91,9 +92,11 @@ public enum AO3StaticPage: String, Equatable, Sendable {
     case lostCookie = "lost_cookie"
     case about
     case firstLoginHelp = "first_login_help"
+    
+    public var pathSuffix: String { "/\(self.rawValue)" }
 }
 
-public enum AO3ErrorRoute: String, Equatable, Sendable {
+public enum AO3ErrorRoute: String, AO3EndpointRoute {
     case forbidden = "403"
     case notFound = "404"
     case unprocessable = "422"
@@ -101,4 +104,6 @@ public enum AO3ErrorRoute: String, Equatable, Sendable {
     case serverError = "500"
     case authError = "auth_error"
     case timeoutError = "timeout_error"
+    
+    public var pathSuffix: String { "/\(self.rawValue)" }
 }

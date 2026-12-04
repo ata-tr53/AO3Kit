@@ -7,7 +7,9 @@
 
 import Foundation
 import SwiftSoup
+#if canImport(OSLog)
 import OSLog
+#endif
 
 internal extension AO3Client {
     /// Posts a new comment or replies to an existing one using the Pseud's display name.
@@ -65,7 +67,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(chapterID))
+        await cache.invalidate(for: .chapter(id: chapterID, route: .comments(.index)), minimumRelation: .secondary)
+        if let replyID = replyToCommentID {
+            await cache.invalidate(for: .commentThread(id: replyID), minimumRelation: .secondary)
+        }
     }
 
     /// Posts a comment or reply on any `AO3Commentable` (work, chapter, admin post, or comment thread).
@@ -107,8 +112,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(target.commentableID))
-        await cache.invalidate(containing: "comments")
+        await cache.invalidate(for: target.commentsEndpoint, minimumRelation: .secondary)
     }
 
     /// Posts a guest comment or reply on a chapter without requiring an authenticated session.
@@ -152,8 +156,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(chapterID))
-        await cache.invalidate(containing: "comments")
+        await cache.invalidate(for: .chapter(id: chapterID, route: .comments(.index)), minimumRelation: .secondary)
+        if let replyID = replyToCommentID {
+            await cache.invalidate(for: .commentThread(id: replyID), minimumRelation: .secondary)
+        }
     }
 
     /// Posts a guest comment or reply on any `AO3Commentable` without requiring an authenticated session.
@@ -189,8 +195,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(target.commentableID))
-        await cache.invalidate(containing: "comments")
+        await cache.invalidate(for: target.commentsEndpoint, minimumRelation: .secondary)
     }
 
     /// Edits the body of an existing comment (`PATCH /comments/:id`).
@@ -220,8 +225,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(commentID))
-        await cache.invalidate(containing: "comments")
+        await cache.invalidate(for: .commentThread(id: commentID), minimumRelation: .secondary)
     }
 
     /// Deletes an existing comment (`DELETE /comments/:id`).
@@ -245,8 +249,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(commentID))
-        await cache.invalidate(containing: "comments")
+        await cache.invalidate(for: .commentThread(id: commentID), minimumRelation: .secondary)
     }
 
     /// Performs a moderation action (approve, reject, review, freeze, unfreeze, hide, unhide) on a comment (`PUT /comments/:id/:action`).
@@ -271,8 +274,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(commentID))
-        await cache.invalidate(containing: "comments")
+        await cache.invalidate(for: .commentThread(id: commentID), minimumRelation: .secondary)
     }
 
     /// Approves all unreviewed moderated comments on a work (`PUT /works/:id/comments/review_all`).
@@ -297,7 +299,6 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
-        await cache.invalidate(containing: "comments")
+        await cache.invalidate(for: .work(id: workID, route: .comments(.index)), minimumRelation: .secondary)
     }
 }

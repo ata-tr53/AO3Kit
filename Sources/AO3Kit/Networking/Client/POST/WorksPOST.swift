@@ -33,7 +33,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/works")
+        await cache.invalidate(for: .worksCollection(.index))
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .works), minimumRelation: .secondary)
+        }
         return try? AO3Parser.parseWorkIDFromResponse(html: responseHTML)
     }
 
@@ -60,7 +63,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
+        await cache.invalidate(for: .work(id: workID, route: .edit), minimumRelation: .secondary)
     }
 
     func updateWorkTags(id workID: Int, tags: AO3WorkTagsDraft) async throws {
@@ -103,7 +106,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
+        await cache.invalidate(for: .work(id: workID, route: .updateTags), minimumRelation: .secondary)
     }
 
     func postWorkDraft(id workID: Int) async throws {
@@ -127,8 +130,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
-        await cache.invalidate(containing: "drafts")
+        await cache.invalidate(for: .work(id: workID, route: .postDraft), minimumRelation: .secondary)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .worksSub(.drafts)), minimumRelation: .secondary)
+        }
     }
 
     func deleteWork(id workID: Int) async throws {
@@ -152,8 +157,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
-        await cache.invalidate(containing: "/works")
+        await cache.invalidate(for: .work(id: workID, route: .confirmDelete), minimumRelation: .indirect)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .works), minimumRelation: .secondary)
+        }
     }
 
     @discardableResult
@@ -199,7 +206,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/works")
+        await cache.invalidate(for: .worksCollection(.index))
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .works), minimumRelation: .secondary)
+        }
         return try? AO3Parser.parseWorkIDFromResponse(html: responseHTML)
     }
 
@@ -227,7 +237,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
+        await cache.invalidate(for: .work(id: workID, route: .main), minimumRelation: .secondary)
     }
 
     func removeWorkCreatorship(workID: Int) async throws {
@@ -251,7 +261,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
+        await cache.invalidate(for: .work(id: workID, route: .removeUserCreatorship), minimumRelation: .secondary)
     }
 
     // MARK: - Helpers

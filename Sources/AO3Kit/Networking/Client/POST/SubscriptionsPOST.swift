@@ -21,14 +21,25 @@ internal extension AO3Client {
     func addSubscription<Target: AO3Subscribable>(for target: Target) async throws {
         let username = try await resolveCurrentUsername()
         try await self.addSubscription(for: username, targetID: target.subscribableID, targetType: target.responseType.rawValue)
-        await cache.invalidate(containing: "\(target.subscribableID)")
+        await invalidateSubscribableTarget(target)
     }
 
     func deleteSubscription<Target: AO3Subscribable>(for target: Target) async throws {
         guard let subscriptionID = target.subscriptionRecordID else { throw AO3ClientError.noSubscription }
         let username = try await resolveCurrentUsername()
         try await self.deleteSubscription(for: username, subscriptionID: subscriptionID)
-        await cache.invalidate(containing: "\(target.subscribableID)")
+        await invalidateSubscribableTarget(target)
+    }
+
+    private func invalidateSubscribableTarget<Target: AO3Subscribable>(_ target: Target) async {
+        switch target.responseType {
+        case .work:
+            await cache.invalidate(for: .work(id: target.subscribableID, route: .main))
+        case .series:
+            await cache.invalidate(for: .series(id: target.subscribableID, route: .main))
+        default:
+            break
+        }
     }
 
     func deleteSubscription(for target: AO3Subscription) async throws {
@@ -58,8 +69,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
         
-        await cache.invalidate(containing: username)
-        await cache.invalidate(containing: "subscription")
+        await cache.invalidate(for: .user(username: username, route: .subscriptions), minimumRelation: .secondary)
     }
     
     private func deleteSubscription(for username: String, subscriptionID: Int) async throws {
@@ -85,8 +95,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
         
-        await cache.invalidate(containing: username)
-        await cache.invalidate(containing: "subscription")
+        await cache.invalidate(for: .user(username: username, route: .subscriptions), minimumRelation: .secondary)
     }
 
     /// Deletes all subscriptions for the currently authenticated user (`POST /users/:username/subscriptions/delete_all`).
@@ -110,7 +119,6 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: username)
-        await cache.invalidate(containing: "subscription")
+        await cache.invalidate(for: .user(username: username, route: .subscriptions), minimumRelation: .secondary)
     }
 }

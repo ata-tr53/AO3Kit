@@ -6,6 +6,9 @@
 //
 
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
 
 internal final class AtomFeedParser: NSObject, XMLParserDelegate {
     private let parser: XMLParser
@@ -30,7 +33,7 @@ internal final class AtomFeedParser: NSObject, XMLParserDelegate {
     }
     
     func parse() throws -> [AO3Incident] {
-        parser.parse()
+        _ = parser.parse()
         if let error = parseError ?? parser.parserError {
             throw error
         }

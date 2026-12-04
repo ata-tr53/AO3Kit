@@ -6,6 +6,9 @@
 //
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import SwiftSoup
 
 internal extension AO3Client {
@@ -27,7 +30,7 @@ internal extension AO3Client {
         cachedCSRFToken = nil
         cachedUsername = nil
         Task {
-            await cache.invalidate(containing: "Homepage")
+            await cache.invalidate(for: .home)
         }
         
         guard let url = URL(string: "https://archiveofourown.org"),
@@ -48,7 +51,7 @@ internal extension AO3Client {
     func fetchCurrentUser(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3AuthorLink {
         return try await fetchCachedItem(
             endpoint: .home,
-            cacheKey: "Homepage",
+            manualKey: "current_user",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseCurrentUser(from: html)

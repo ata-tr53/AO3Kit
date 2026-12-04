@@ -36,8 +36,10 @@ internal extension AO3Client {
 
         try await submitBookmarkForm(context: context, draft: draft, referer: formURL)
 
-        await cache.invalidate(containing: "bookmarks")
-        await cache.invalidate(containing: target.cacheIdentifier)
+        await cache.invalidate(for: target.newFormEndpoint, minimumRelation: .indirect)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .bookmarks(.index)), minimumRelation: .secondary)
+        }
     }
 
     func updateBookmark(id: Int, draft: AO3BookmarkDraft) async throws {
@@ -51,8 +53,10 @@ internal extension AO3Client {
 
         try await submitBookmarkForm(context: context, draft: draft, referer: editURL)
 
-        await cache.invalidate(containing: "bookmarks")
-        await cache.invalidate(containing: String(id))
+        await cache.invalidate(for: .bookmarks(.edit(id: id)), minimumRelation: .secondary)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .bookmarks(.index)), minimumRelation: .secondary)
+        }
     }
 
     func deleteBookmark(id: Int) async throws {
@@ -75,8 +79,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "bookmarks")
-        await cache.invalidate(containing: String(id))
+        await cache.invalidate(for: .bookmarks(.confirmDelete(id: id)), minimumRelation: .secondary)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .bookmarks(.index)), minimumRelation: .secondary)
+        }
     }
 
     // MARK: - Shared Form Submission

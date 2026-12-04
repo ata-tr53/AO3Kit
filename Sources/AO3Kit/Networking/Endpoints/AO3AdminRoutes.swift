@@ -8,7 +8,7 @@
 import Foundation
 
 // MARK: - OpenDoors, API v2, Admin
-public enum AO3OpenDoorsRoute: Equatable, Sendable {
+public enum AO3OpenDoorsRoute: AO3EndpointRoute {
     case tools
     case toolsURLUpdate
     case externalAuthors(AO3OpenDoorsAuthorRoute)
@@ -22,7 +22,7 @@ public enum AO3OpenDoorsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3OpenDoorsAuthorRoute: Equatable, Sendable {
+public enum AO3OpenDoorsAuthorRoute: AO3EndpointRoute {
     case index, new
     case show(id: Int), edit(id: Int), forward(id: Int)
 
@@ -37,7 +37,7 @@ public enum AO3OpenDoorsAuthorRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3APIV2Route: Equatable, Sendable {
+public enum AO3APIV2Route: AO3EndpointRoute {
     case createBookmark
     case createWork
     case searchBookmarks
@@ -53,7 +53,7 @@ public enum AO3APIV2Route: Equatable, Sendable {
     }
 }
 
-public enum AO3AdminRoute: Equatable, Sendable {
+public enum AO3AdminRoute: AO3EndpointRoute {
     case login, logout
     case password(AO3DevisePasswordRoute)
     case activities(id: Int?)
@@ -90,7 +90,7 @@ public enum AO3AdminRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3AdminBannerRoute: Equatable, Sendable {
+public enum AO3AdminBannerRoute: AO3EndpointRoute {
     case index, new
     case show(id: Int), edit(id: Int), confirmDelete(id: Int)
     public var pathSuffix: String {
@@ -104,7 +104,7 @@ public enum AO3AdminBannerRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3AdminSkinsRoute: Equatable, Sendable {
+public enum AO3AdminSkinsRoute: AO3EndpointRoute {
     case index, new, indexRejected, indexApproved, update
     case show(id: Int), edit(id: Int)
     public var pathSuffix: String {
@@ -120,7 +120,7 @@ public enum AO3AdminSkinsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3AdminCreationAction: String, Equatable, Sendable {
+public enum AO3AdminCreationAction: String, AO3EndpointRoute {
     case destroy = ""
     case hide = "/hide"
     case setSpam = "/set_spam"
@@ -129,7 +129,7 @@ public enum AO3AdminCreationAction: String, Equatable, Sendable {
     public var pathSuffix: String { rawValue }
 }
 
-public enum AO3AdminUsersRoute: Equatable, Sendable {
+public enum AO3AdminUsersRoute: AO3EndpointRoute {
     case index, bulkSearch, update, updateStatus, updateNextOfKin
     case show(id: String)
     case confirmDeleteUserCreations(id: String)
@@ -155,7 +155,7 @@ public enum AO3AdminUsersRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3AdminInvitationsRoute: Equatable, Sendable {
+public enum AO3AdminInvitationsRoute: AO3EndpointRoute {
     case index, new, inviteFromQueue, grantInvitesToUsers, find
     case show(id: Int), edit(id: Int)
     public var pathSuffix: String {
@@ -171,7 +171,7 @@ public enum AO3AdminInvitationsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3AdminAPIRoute: Equatable, Sendable {
+public enum AO3AdminAPIRoute: AO3EndpointRoute {
     case index, new
     case show(id: Int), edit(id: Int)
     public var pathSuffix: String {
@@ -184,7 +184,7 @@ public enum AO3AdminAPIRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3AdminsRoute: Equatable, Sendable {
+public enum AO3AdminsRoute: AO3EndpointRoute {
     case index
     case totp(adminID: String, route: AO3AdminTOTPRoute)
 
@@ -196,7 +196,7 @@ public enum AO3AdminsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3AdminTOTPRoute: Equatable, Sendable {
+public enum AO3AdminTOTPRoute: AO3EndpointRoute {
     case root, new, showBackupCodes, confirmDisable, disable, reauthenticateCreate
     public var pathSuffix: String {
         switch self {

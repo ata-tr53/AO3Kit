@@ -83,7 +83,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "skins")
+        await cache.invalidate(for: .skin(.set(id: skinID)), minimumRelation: .secondary)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .skins))
+        }
     }
 
     func unsetSkin() async throws {
@@ -106,7 +109,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "skins")
+        await cache.invalidate(for: .skin(.unset), minimumRelation: .secondary)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .skins))
+        }
     }
 
     func fetchSkinDetails(
@@ -115,7 +121,6 @@ internal extension AO3Client {
     ) async throws -> AO3SkinDetails {
         try await fetchCachedItem(
             endpoint: .skin(.show(id: skinID)),
-            cacheKey: "skin_details_\(skinID)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseSkinDetails(html: html, id: skinID)
@@ -149,7 +154,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "skins")
+        await cache.invalidate(for: .skin(.index))
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .skins))
+        }
         return try? AO3Parser.parseSkinIDFromResponse(html: responseHTML)
     }
 
@@ -171,8 +179,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "skins")
-        await cache.invalidate(containing: "skin_details_\(skinID)")
+        await cache.invalidate(for: .skin(.edit(id: skinID)), minimumRelation: .secondary)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .skins))
+        }
     }
 
     func deleteSkin(id skinID: Int) async throws {
@@ -196,8 +206,10 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "skins")
-        await cache.invalidate(containing: "skin_details_\(skinID)")
+        await cache.invalidate(for: .skin(.confirmDelete(id: skinID)), minimumRelation: .secondary)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .skins))
+        }
     }
 
     private func buildSkinFormItems(

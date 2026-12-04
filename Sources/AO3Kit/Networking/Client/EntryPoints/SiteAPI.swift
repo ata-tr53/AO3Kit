@@ -17,7 +17,6 @@ public struct AO3SiteAPI: Sendable {
     ) async throws -> [AO3FAQCategory] {
         try await client.fetchCachedItem(
             endpoint: .faq(.index),
-            cacheKey: "ao3_faq_categories",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseFAQCategories(html: html)
@@ -30,7 +29,6 @@ public struct AO3SiteAPI: Sendable {
     ) async throws -> AO3FAQPage {
         try await client.fetchCachedItem(
             endpoint: .faq(.show(id: id)),
-            cacheKey: "ao3_faq_page_\(id)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseFAQPage(html: html, id: id)
@@ -51,7 +49,6 @@ public struct AO3SiteAPI: Sendable {
     ) async throws -> [AO3KnownIssue] {
         try await client.fetchCachedItem(
             endpoint: .knownIssue(.index),
-            cacheKey: "ao3_known_issues",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseKnownIssues(html: html)
@@ -64,7 +61,6 @@ public struct AO3SiteAPI: Sendable {
     ) async throws -> AO3StaticPageContent {
         try await client.fetchCachedItem(
             endpoint: .staticPage(page),
-            cacheKey: "ao3_static_page_\(page.rawValue)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseStaticPage(html: html, page: page)

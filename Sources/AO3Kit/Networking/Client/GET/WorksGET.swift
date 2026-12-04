@@ -20,7 +20,7 @@ internal extension AO3Client {
         
         return try await fetchCachedItem(
             endpoint: mainEndpoint,
-            cacheKey: "fic_metadata_\(id)",
+            manualKey: "metadata",
             fallbackStrategy: fallbackStrategy
         ) { html in
             let chaptersPageHTML: String?
@@ -105,11 +105,8 @@ internal extension AO3Client {
         for chapterLink: AO3ChapterLink,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Chapter {
-        let customKey = "chapter_content_\(chapterLink.id)"
-        
         return try await fetchCachedItem(
             endpoint: .chapter(id: chapterLink.id, route: .main),
-            cacheKey: customKey,
             fallbackStrategy: fallbackStrategy
         ) { html in
             try await AO3Parser.parseChapter(html: html, chapterLink: chapterLink)
@@ -158,7 +155,6 @@ internal extension AO3Client {
     ) async throws -> AO3WorkKudos {
         try await fetchCachedItem(
             endpoint: .work(id: workID, route: .kudos),
-            cacheKey: "work_kudos_\(workID)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseWorkKudos(html: html, workID: workID)

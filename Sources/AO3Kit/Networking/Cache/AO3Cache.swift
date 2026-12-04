@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import CryptoKit
 
 public actor AO3Cache {
     
@@ -19,7 +18,6 @@ public actor AO3Cache {
             self.payload = payload
         }
     }
-
     
     private struct DiskEntry: Codable {
         let expirationDate: Date
@@ -60,8 +58,10 @@ public actor AO3Cache {
         
         self.memoryCache.countLimit = memoryCountLimit
         
-        let urls = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)
-        let cacheDir = urls[0].appendingPathComponent(diskDirectoryName)
+        let fallbackDir = fileManager.temporaryDirectory
+        let baseCacheDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? fallbackDir
+        let cacheDir = baseCacheDir.appendingPathComponent(diskDirectoryName)
         self.diskCacheURL = cacheDir
         
         if storageStrategy != .memoryOnly {
@@ -74,16 +74,23 @@ public actor AO3Cache {
                let savedKeys = try? JSONDecoder().decode(Set<String>.self, from: data) {
                 self.trackedKeys = savedKeys
                 for key in savedKeys {
-                    let hash = Self.computeSafeFileName(for: key)
-                    self.fileNameToKey[hash] = key
+                    let safeName = Self.computeSafeFileName(for: key)
+                    self.fileNameToKey[safeName] = key
                 }
             }
         }
     }
     
-    // MARK: - Write
+    // MARK: - Write (AO3CacheID / Manual Key)
     
-    public func set<T: Codable & Sendable>(_ value: T, forKey key: String, ttl: TimeInterval? = nil) throws {
+    public func set<T: Codable & Sendable>(
+        _ value: T,
+        for id: AO3CacheID? = nil,
+        manualKey: String? = nil,
+        ttl: TimeInterval? = nil
+    ) throws {
+        guard let key = resolveKey(id: id, manualKey: manualKey) else { return }
+        
         let expiration = Date().addingTimeInterval(ttl ?? defaultTTL)
         let payload = try JSONEncoder().encode(value)
         let safeName = safeFileName(for: key)
@@ -95,7 +102,7 @@ public actor AO3Cache {
         
         if usesMemory {
             let entry = MemoryEntry(expirationDate: expiration, payload: payload)
-            memoryCache.setObject(entry, forKey: key as NSString)
+            memoryCache.setObject(entry, forKey: NSString(string: key))
         }
         
         if usesDisk {
@@ -108,14 +115,31 @@ public actor AO3Cache {
         }
     }
     
-    // MARK: - Read
+    public func set<T: Codable & Sendable>(
+        _ value: T,
+        for endpoint: AO3Endpoint,
+        manualKey: String? = nil,
+        ttl: TimeInterval? = nil
+    ) throws {
+        try set(value, for: AO3CacheID(endpoint: endpoint), manualKey: manualKey, ttl: ttl)
+    }
     
-    public func get<T: Codable & Sendable>(forKey key: String, as type: T.Type = T.self) throws -> AO3CacheResponse<T> {
+    // MARK: - Read (AO3CacheID / Manual Key)
+    
+    public func get<T: Codable & Sendable>(
+        for id: AO3CacheID? = nil,
+        manualKey: String? = nil,
+        as type: T.Type = T.self
+    ) throws -> AO3CacheResponse<T> {
+        guard let key = resolveKey(id: id, manualKey: manualKey) else {
+            return AO3CacheResponse(data: nil, state: .notFound)
+        }
+        
         let safeName = safeFileName(for: key)
         var foundPayload: Data? = nil
         var foundExpiration: Date? = nil
         
-        if usesMemory, let memoryEntry = memoryCache.object(forKey: key as NSString) {
+        if usesMemory, let memoryEntry = memoryCache.object(forKey: NSString(string: key)) {
             foundPayload = memoryEntry.payload
             foundExpiration = memoryEntry.expirationDate
         } else if usesDisk {
@@ -128,7 +152,7 @@ public actor AO3Cache {
                 
                 if usesMemory {
                     let memEntry = MemoryEntry(expirationDate: diskEntry.expirationDate, payload: diskEntry.payload)
-                    memoryCache.setObject(memEntry, forKey: key as NSString)
+                    memoryCache.setObject(memEntry, forKey: NSString(string: key))
                 }
                 
                 var resourceValues = URLResourceValues()
@@ -147,29 +171,58 @@ public actor AO3Cache {
             return AO3CacheResponse(data: decodedData, state: .upToDate)
         } else {
             if expirationStrategy == .discard {
-                delete(forKey: key)
+                removeKeys([key])
                 return AO3CacheResponse(data: decodedData, state: .discarded)
             }
             return AO3CacheResponse(data: decodedData, state: .expired)
         }
     }
     
-    // MARK: - Maintenance & Deletion
-    
-    public func delete(forKey key: String) {
-        let safeName = safeFileName(for: key)
-        memoryCache.removeObject(forKey: key as NSString)
-        
-        if usesDisk {
-            let fileURL = diskCacheURL.appendingPathComponent(safeName)
-            try? fileManager.removeItem(at: fileURL)
-        }
-        
-        fileNameToKey.removeValue(forKey: safeName)
-        if trackedKeys.remove(key) != nil {
-            persistIndexIfNeeded()
-        }
+    public func get<T: Codable & Sendable>(
+        for endpoint: AO3Endpoint,
+        manualKey: String? = nil,
+        as type: T.Type = T.self
+    ) throws -> AO3CacheResponse<T> {
+        try get(for: AO3CacheID(endpoint: endpoint), manualKey: manualKey, as: type)
     }
+    
+    // MARK: - Invalidation & Deletion (AO3CacheID / Manual Key)
+    
+    public func invalidate(
+        for id: AO3CacheID? = nil,
+        manualKey: String? = nil,
+        minimumRelation: AO3CacheRelation? = .immediate
+    ) {
+        let keys = collectTargetKeys(for: id, manualKey: manualKey, minimumRelation: minimumRelation)
+        expireKeys(keys)
+    }
+    
+    public func invalidate(
+        for endpoint: AO3Endpoint,
+        manualKey: String? = nil,
+        minimumRelation: AO3CacheRelation? = .immediate
+    ) {
+        invalidate(for: AO3CacheID(endpoint: endpoint), manualKey: manualKey, minimumRelation: minimumRelation)
+    }
+    
+    public func delete(
+        for id: AO3CacheID? = nil,
+        manualKey: String? = nil,
+        minimumRelation: AO3CacheRelation? = nil
+    ) {
+        let keys = collectTargetKeys(for: id, manualKey: manualKey, minimumRelation: minimumRelation)
+        removeKeys(keys)
+    }
+    
+    public func delete(
+        for endpoint: AO3Endpoint,
+        manualKey: String? = nil,
+        minimumRelation: AO3CacheRelation? = nil
+    ) {
+        delete(for: AO3CacheID(endpoint: endpoint), manualKey: manualKey, minimumRelation: minimumRelation)
+    }
+    
+    // MARK: - Maintenance
     
     public func clearAll() {
         memoryCache.removeAllObjects()
@@ -197,7 +250,7 @@ public actor AO3Cache {
             if entry.expirationDate < now {
                 try? fileManager.removeItem(at: fileURL)
                 if let key = fileNameToKey.removeValue(forKey: fileURL.lastPathComponent) {
-                    memoryCache.removeObject(forKey: key as NSString)
+                    memoryCache.removeObject(forKey: NSString(string: key))
                     trackedKeys.remove(key)
                     didRemoveKey = true
                 }
@@ -248,33 +301,99 @@ public actor AO3Cache {
         }
     }
     
+    // MARK: - Deprecated String-Key API
+    
+    @available(*, deprecated, message: "Use set(_:for:manualKey:ttl:) with AO3CacheID or AO3Endpoint instead.")
+    public func set<T: Codable & Sendable>(_ value: T, forKey key: String, ttl: TimeInterval? = nil) throws {
+        try set(value, for: nil, manualKey: key, ttl: ttl)
+    }
+    
+    @available(*, deprecated, message: "Use get(for:manualKey:as:) with AO3CacheID or AO3Endpoint instead.")
+    public func get<T: Codable & Sendable>(forKey key: String, as type: T.Type = T.self) throws -> AO3CacheResponse<T> {
+        try get(for: nil, manualKey: key, as: type)
+    }
+    
+    @available(*, deprecated, message: "Use delete(for:manualKey:minimumRelation:) with AO3CacheID or AO3Endpoint instead.")
+    public func delete(forKey key: String) {
+        delete(for: nil, manualKey: key)
+    }
+    
+    @available(*, deprecated, message: "Use invalidate(for:manualKey:minimumRelation:) with AO3CacheID or AO3Endpoint instead.")
     public func invalidate(containing substring: String) {
         let matchingKeys = trackedKeys.filter { $0.localizedStandardContains(substring) }
         expireKeys(matchingKeys)
     }
-
+    
+    @available(*, deprecated, message: "Use invalidate(for:manualKey:minimumRelation:) with AO3CacheID or AO3Endpoint instead.")
     public func invalidate(withPrefix prefix: String) {
         let matchingKeys = trackedKeys.filter { $0.hasPrefix(prefix) }
         expireKeys(matchingKeys)
     }
     
+    @available(*, deprecated, message: "Use delete(for:manualKey:minimumRelation:) with AO3CacheID or AO3Endpoint instead.")
     public func delete(containing substring: String) {
         let matchingKeys = trackedKeys.filter { $0.localizedStandardContains(substring) }
         removeKeys(matchingKeys)
     }
     
+    @available(*, deprecated, message: "Use delete(for:manualKey:minimumRelation:) with AO3CacheID or AO3Endpoint instead.")
     public func delete(withPrefix prefix: String) {
         let matchingKeys = trackedKeys.filter { $0.hasPrefix(prefix) }
         removeKeys(matchingKeys)
     }
-
+    
     // MARK: - Helpers
-
+    
+    private func resolveKey(id: AO3CacheID?, manualKey: String?) -> String? {
+        switch (id, manualKey) {
+        case (let id?, let manual?) where !manual.isEmpty:
+            return "\(id.id)-\(manual.ao3CacheKeySafe)"
+        case (let id?, _):
+            return id.id
+        case (nil, let manual?) where !manual.isEmpty:
+            return manual
+        default:
+            return nil
+        }
+    }
+    
+    private func collectTargetKeys(
+        for id: AO3CacheID?,
+        manualKey: String?,
+        minimumRelation: AO3CacheRelation?
+    ) -> Set<String> {
+        var keys = Set<String>()
+        
+        if let primaryKey = resolveKey(id: id, manualKey: manualKey) {
+            keys.insert(primaryKey)
+            // If targeting an AO3CacheID without a specific manualKey, also match sub-keyed variants (e.g. pagination).
+            if id != nil && (manualKey == nil || manualKey?.isEmpty == true) {
+                let prefix = primaryKey + "-"
+                for tracked in trackedKeys where tracked.hasPrefix(prefix) {
+                    keys.insert(tracked)
+                }
+            }
+        }
+        
+        if let id, let minimumRelation {
+            for related in id.relatedEndpoints(minimumRelation: minimumRelation) {
+                let relatedKey = related.id
+                keys.insert(relatedKey)
+                let prefix = relatedKey + "-"
+                for tracked in trackedKeys where tracked.hasPrefix(prefix) {
+                    keys.insert(tracked)
+                }
+            }
+        }
+        
+        return keys
+    }
+    
     private func expireKeys(_ keys: Set<String>) {
         guard !keys.isEmpty else { return }
         
         for key in keys {
-            if usesMemory, let memoryEntry = memoryCache.object(forKey: key as NSString) {
+            if usesMemory, let memoryEntry = memoryCache.object(forKey: NSString(string: key)) {
                 memoryEntry.expirationDate = .distantPast
             }
             
@@ -296,7 +415,7 @@ public actor AO3Cache {
         
         for key in keys {
             let safeName = safeFileName(for: key)
-            memoryCache.removeObject(forKey: key as NSString)
+            memoryCache.removeObject(forKey: NSString(string: key))
             if usesDisk {
                 let fileURL = diskCacheURL.appendingPathComponent(safeName)
                 try? fileManager.removeItem(at: fileURL)
@@ -318,8 +437,6 @@ public actor AO3Cache {
     }
     
     private static func computeSafeFileName(for key: String) -> String {
-        let data = Data(key.utf8)
-        let hash = SHA256.hash(data: data)
-        return hash.compactMap { String(format: "%02x", $0) }.joined()
+        key.ao3CacheKeySafe.ao3BoundedCacheFileName
     }
 }

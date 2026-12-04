@@ -6,6 +6,9 @@
 //
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public actor AO3StatusMonitor {
     
@@ -40,7 +43,7 @@ public actor AO3StatusMonitor {
     
     public func currentStatus(forceRefresh: Bool = false) async throws -> AO3SystemStatus {
         if !forceRefresh,
-           let response: AO3CacheResponse<AO3SystemStatus> = try? await cache.get(forKey: statusCacheKey),
+           let response: AO3CacheResponse<AO3SystemStatus> = try? await cache.get(manualKey: statusCacheKey),
            response.state == .upToDate,
            let cachedStatus = response.data {
             return cachedStatus
@@ -52,7 +55,7 @@ public actor AO3StatusMonitor {
     
     public func recentIncidents(forceRefresh: Bool = false) async throws -> [AO3Incident] {
         if !forceRefresh,
-           let response: AO3CacheResponse<[AO3Incident]> = try? await cache.get(forKey: incidentsCacheKey),
+           let response: AO3CacheResponse<[AO3Incident]> = try? await cache.get(manualKey: incidentsCacheKey),
            response.state == .upToDate,
            let cachedIncidents = response.data {
             return cachedIncidents
@@ -77,8 +80,8 @@ public actor AO3StatusMonitor {
         let status = buildStatus(snapshot: pageSnapshot, incidents: incidents)
         await AO3RateLimiter.shared.updateStatus(status.status)
 
-        try? await cache.set(status, forKey: statusCacheKey)
-        try? await cache.set(incidents, forKey: incidentsCacheKey)
+        try? await cache.set(status, manualKey: statusCacheKey)
+        try? await cache.set(incidents, manualKey: incidentsCacheKey)
 
         return (status, incidents)
     }

@@ -44,7 +44,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/series/\(seriesID)")
+        await cache.invalidate(for: .series(id: seriesID, route: .edit), minimumRelation: .secondary)
     }
 
     func deleteSeries(id seriesID: Int) async throws {
@@ -68,8 +68,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/series/\(seriesID)")
-        await cache.invalidate(containing: "/series")
+        await cache.invalidate(for: .series(id: seriesID, route: .confirmDelete), minimumRelation: .indirect)
     }
 
     func reorderSeriesWorks(seriesID: Int, serialWorkIDsInOrder: [Int]) async throws {
@@ -99,7 +98,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/series/\(seriesID)")
+        await cache.invalidate(for: .series(id: seriesID, route: .updatePositions), minimumRelation: .secondary)
     }
 
     func removeSeriesCreatorship(seriesID: Int) async throws {
@@ -123,6 +122,6 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "/series/\(seriesID)")
+        await cache.invalidate(for: .series(id: seriesID, route: .removeUserCreatorship), minimumRelation: .secondary)
     }
 }

@@ -6,6 +6,9 @@
 //
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 internal extension AO3Client {
 
@@ -13,14 +16,9 @@ internal extension AO3Client {
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> [AO3DownloadLink] {
-        let endpoint: AO3Endpoint = .work(id: workID, route: .main)
-        guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
-            throw AO3ClientError.invalidURL
-        }
-
         return try await fetchCachedItem(
-            url: url,
-            cacheKey: "download_links_\(workID)",
+            endpoint: .work(id: workID, route: .main),
+            manualKey: "download_links",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseDownloadLinks(html: html, workID: workID)

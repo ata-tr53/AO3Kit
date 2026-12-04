@@ -35,7 +35,7 @@ internal extension AO3Client {
         )
         
         if responseHTML.contains("Successfully logged in") || responseHTML.contains("Hi, \(username)!") {
-            await self.cache.invalidate(containing: "Homepage")
+            await self.cache.invalidate(for: .home)
             self.cachedUsername = username
             return true
         } else if responseHTML.contains("Invalid user name or password") {
@@ -85,8 +85,10 @@ internal extension AO3Client {
             ]
         }
         
-        await self.cache.invalidate(containing: "readings")
-        await self.cache.invalidate(containing: "\(workID)")
+        await self.cache.invalidate(for: .work(id: workID, route: .main))
+        if let username = cachedUsername {
+            await self.cache.invalidate(for: .user(username: username, route: .history(showToRead: false)))
+        }
     }
 
     /// Removes a specific fic from the user's reading history.
@@ -109,7 +111,7 @@ internal extension AO3Client {
             ]
         }
         
-        await self.cache.invalidate(containing: "\(username)/readings")
+        await self.cache.invalidate(for: .user(username: username, route: .history(showToRead: false)))
     }
 
     /// Wipes the authenticated user's entire reading history.
@@ -130,6 +132,6 @@ internal extension AO3Client {
             ]
         }
         
-        await self.cache.invalidate(containing: "\(username)/readings")
+        await self.cache.invalidate(for: .user(username: username, route: .history(showToRead: false)))
     }
 }

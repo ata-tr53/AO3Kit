@@ -8,7 +8,7 @@
 import Foundation
 
 // MARK: - User Routes
-public enum AO3UsersCollectionRoute: Equatable, Sendable {
+public enum AO3UsersCollectionRoute: AO3EndpointRoute {
     case index
     case login
     case logout
@@ -30,7 +30,7 @@ public enum AO3UsersCollectionRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3DevisePasswordRoute: Equatable, Sendable {
+public enum AO3DevisePasswordRoute: AO3EndpointRoute {
     case root
     case new
     case edit
@@ -46,7 +46,7 @@ public enum AO3DevisePasswordRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3UserRoute: Equatable, Sendable {
+public enum AO3UserRoute: AO3EndpointRoute {
     case dashboard // /users/:username
     case profile   // /users/:username/profile
     case editProfile
@@ -395,7 +395,7 @@ public extension AO3UserRoute {
     static var preferences: AO3UserRoute { .preferences(id: nil) }
 }
 
-public enum AO3UserWorksRoute: Equatable, Sendable {
+public enum AO3UserWorksRoute: AO3EndpointRoute {
     case drafts
     case collected
     case showMultiple
@@ -421,7 +421,7 @@ public enum AO3UserWorksRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3UserSeriesRoute: Equatable, Sendable {
+public enum AO3UserSeriesRoute: AO3EndpointRoute {
     case new
     case show(id: Int)
     case edit(id: Int)
@@ -439,7 +439,7 @@ public enum AO3UserSeriesRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3UserInboxRoute: Equatable, Sendable {
+public enum AO3UserInboxRoute: AO3EndpointRoute {
     case new
     case edit
     case reply
@@ -455,7 +455,7 @@ public enum AO3UserInboxRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3UserCollectionItemsRoute: Equatable, Sendable {
+public enum AO3UserCollectionItemsRoute: AO3EndpointRoute {
     case index
     case updateMultiple
     case item(id: Int)
@@ -469,7 +469,7 @@ public enum AO3UserCollectionItemsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3UserCommentsRoute: Equatable, Sendable {
+public enum AO3UserCommentsRoute: AO3EndpointRoute {
     case index
     case new
     case show(id: Int)
@@ -489,7 +489,7 @@ public enum AO3UserCommentsRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3UserInvitationsRoute: Equatable, Sendable {
+public enum AO3UserInvitationsRoute: AO3EndpointRoute {
     case index
     case new
     case manage

@@ -6,12 +6,18 @@
 //
 
 import Synchronization
+import Observation
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(OSLog)
 import OSLog
+#endif
 
 @Observable
 public final class AO3Client: Sendable {
-    public static let version = AO3KitVersion(0, 1, 1)
+    public static let version = AO3KitVersion(0, 2, 0)
     
     internal let session: URLSession
     internal let userAgent: String
@@ -193,28 +199,65 @@ public final class AO3Client: Sendable {
         parser: @Sendable @escaping (String) throws -> [T]
     ) async throws -> AO3PaginatedResult<T> {
         guard let validURL = url else { throw AO3ClientError.invalidURL }
-        
-        let cacheKey = validURL.absoluteString + "&page=\(page)"
-        
+        let dissected = AO3Client.dissect(url: validURL)
+        let cacheID: AO3CacheID? = (dissected != .unknown) ? AO3CacheID(endpoint: dissected) : nil
+        let manualKey = cacheID != nil ? "page-\(page)" : "\(validURL.absoluteString)&page=\(page)"
+        return try await fetchPaginated(
+            url: validURL,
+            cacheID: cacheID,
+            manualKey: manualKey,
+            page: page,
+            fallbackStrategy: fallbackStrategy,
+            parser: parser
+        )
+    }
+
+    @inline(__always)
+    internal func fetchPaginated<T: Codable & Sendable & AO3Response>(
+        endpoint: AO3Endpoint,
+        page: Int,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
+        parser: @Sendable @escaping (String) throws -> [T]
+    ) async throws -> AO3PaginatedResult<T> {
+        guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
+            throw AO3ClientError.invalidEndpoint
+        }
+        return try await fetchPaginated(
+            url: url,
+            cacheID: AO3CacheID(endpoint: endpoint),
+            manualKey: "page-\(page)",
+            page: page,
+            fallbackStrategy: fallbackStrategy,
+            parser: parser
+        )
+    }
+
+    private func fetchPaginated<T: Codable & Sendable & AO3Response>(
+        url validURL: URL,
+        cacheID: AO3CacheID?,
+        manualKey: String,
+        page: Int,
+        fallbackStrategy: AO3CacheFallbackStrategy,
+        parser: @Sendable @escaping (String) throws -> [T]
+    ) async throws -> AO3PaginatedResult<T> {
+        let taskKey = cacheID.map { "\($0.id)-\(manualKey)" } ?? manualKey
         var staleFallbackData: AO3PaginatedResult<T>? = nil
-        
+
         if fallbackStrategy != .bypassCache,
-           let response: AO3CacheResponse<AO3PaginatedResult<T>> = try? await cache.get(forKey: cacheKey) {
-            
+           let response: AO3CacheResponse<AO3PaginatedResult<T>> = try? await cache.get(for: cacheID, manualKey: manualKey) {
             if let data = response.data {
                 if response.state == .upToDate || fallbackStrategy == .prioritiseCache {
                     return data
                 }
-                
                 staleFallbackData = data
             }
         }
-        
+
         do {
-            let result = try await taskTracker.track(key: cacheKey) {
+            let result = try await taskTracker.track(key: taskKey) {
                 return try await self.fetchPage(for: validURL, page: page, parser: parser)
             }
-            try? await cache.set(result, forKey: cacheKey)
+            try? await cache.set(result, for: cacheID, manualKey: manualKey)
             return result
         } catch {
             if fallbackStrategy == .useCache, let staleFallbackData {
@@ -223,23 +266,7 @@ public final class AO3Client: Sendable {
             throw error
         }
     }
-    
-    @inline(__always)
-    internal func fetchPaginated<T: Codable & Sendable & AO3Response>(
-        endpoint: AO3Endpoint,
-        page: Int,
-        fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
-        parser: @Sendable @escaping (String) throws -> [T]
-    ) async throws -> AO3PaginatedResult<T> {
-        
-        guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
-            throw AO3ClientError.invalidEndpoint
-        }
-        
-        return try await fetchPaginated(url: url, page: page, fallbackStrategy: fallbackStrategy, parser: parser)
-    }
 
-    
     @inline(__always)
     internal func fetchAllItems<T: Codable & Sendable & AO3Response>(
         url: URL?,
@@ -251,43 +278,24 @@ public final class AO3Client: Sendable {
         guard maxPages == nil || ((maxPages ?? 1) > 0) else {
             throw AO3ClientError.invalidEndpoint
         }
-        
         guard let validURL = url else { throw AO3ClientError.invalidURL }
-        
-        let limitSuffix = maxPages != nil ? "_limit_\(maxPages!)" : "_unlimited"
-        let cacheKey = validURL.absoluteString + "_fetchAll" + limitSuffix
-        
-        var staleFallbackData: [T]? = nil
-        
-        if fallbackStrategy != .bypassCache,
-           let response: AO3CacheResponse<[T]> = try? await cache.get(forKey: cacheKey) {
-            
-            if let data = response.data {
-                if response.state == .upToDate || fallbackStrategy == .prioritiseCache {
-                    progressHandler?(1, 1)
-                    return data
-                }
-                
-                staleFallbackData = data
-            }
-        }
-        
-        do {
-            let result = try await taskTracker.track(key: cacheKey) {
-                return try await self.fetchAll(for: validURL, maxPages: maxPages, progressHandler: progressHandler, parser: parser)
-            }
-            
-            try? await cache.set(result, forKey: cacheKey)
-            return result
-        } catch {
-            if fallbackStrategy == .useCache, let staleFallbackData {
-                progressHandler?(1, 1)
-                return staleFallbackData
-            }
-            throw error
-        }
+
+        let dissected = AO3Client.dissect(url: validURL)
+        let cacheID: AO3CacheID? = (dissected != .unknown) ? AO3CacheID(endpoint: dissected) : nil
+        let limitSuffix = maxPages != nil ? "fetchAll-limit-\(maxPages!)" : "fetchAll-unlimited"
+        let manualKey = cacheID != nil ? limitSuffix : "\(validURL.absoluteString)_\(limitSuffix)"
+
+        return try await fetchAllItems(
+            url: validURL,
+            cacheID: cacheID,
+            manualKey: manualKey,
+            maxPages: maxPages,
+            progressHandler: progressHandler,
+            fallbackStrategy: fallbackStrategy,
+            parser: parser
+        )
     }
-    
+
     @inline(__always)
     internal func fetchAllItems<T: Codable & Sendable & AO3Response>(
         endpoint: AO3Endpoint,
@@ -296,12 +304,61 @@ public final class AO3Client: Sendable {
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) throws -> [T]
     ) async throws -> [T] {
-        
+        guard maxPages == nil || ((maxPages ?? 1) > 0) else {
+            throw AO3ClientError.invalidEndpoint
+        }
         guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidEndpoint
         }
-        
-        return try await fetchAllItems(url: url, maxPages: maxPages, progressHandler: progressHandler, fallbackStrategy: fallbackStrategy, parser: parser)
+
+        let limitSuffix = maxPages != nil ? "fetchAll-limit-\(maxPages!)" : "fetchAll-unlimited"
+        return try await fetchAllItems(
+            url: url,
+            cacheID: AO3CacheID(endpoint: endpoint),
+            manualKey: limitSuffix,
+            maxPages: maxPages,
+            progressHandler: progressHandler,
+            fallbackStrategy: fallbackStrategy,
+            parser: parser
+        )
+    }
+
+    private func fetchAllItems<T: Codable & Sendable & AO3Response>(
+        url validURL: URL,
+        cacheID: AO3CacheID?,
+        manualKey: String,
+        maxPages: Int?,
+        progressHandler: (@Sendable (Int, Int) -> Void)?,
+        fallbackStrategy: AO3CacheFallbackStrategy,
+        parser: @Sendable @escaping (String) throws -> [T]
+    ) async throws -> [T] {
+        let taskKey = cacheID.map { "\($0.id)-\(manualKey)" } ?? manualKey
+        var staleFallbackData: [T]? = nil
+
+        if fallbackStrategy != .bypassCache,
+           let response: AO3CacheResponse<[T]> = try? await cache.get(for: cacheID, manualKey: manualKey) {
+            if let data = response.data {
+                if response.state == .upToDate || fallbackStrategy == .prioritiseCache {
+                    progressHandler?(1, 1)
+                    return data
+                }
+                staleFallbackData = data
+            }
+        }
+
+        do {
+            let result = try await taskTracker.track(key: taskKey) {
+                return try await self.fetchAll(for: validURL, maxPages: maxPages, progressHandler: progressHandler, parser: parser)
+            }
+            try? await cache.set(result, for: cacheID, manualKey: manualKey)
+            return result
+        } catch {
+            if fallbackStrategy == .useCache, let staleFallbackData {
+                progressHandler?(1, 1)
+                return staleFallbackData
+            }
+            throw error
+        }
     }
     
     
@@ -347,7 +404,7 @@ public final class AO3Client: Sendable {
                     continue
                 }
                 return responseHTML
-            } catch let urlError as URLError where !isRetry && urlError.code.rawValue == 422 {
+            } catch where !isRetry && Self.httpStatusCode(from: error) == 422 {
                 continue
             }
         }
@@ -380,47 +437,29 @@ public final class AO3Client: Sendable {
     @inline(__always)
     internal func fetchCachedItem<T: Codable & Sendable>(
         url: URL?,
-        cacheKey: String? = nil,
+        manualKey: String? = nil,
         headers: [String: String]? = nil,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) async throws -> T
     ) async throws -> T {
         guard let validURL = url else { throw AO3ClientError.invalidURL }
-        let key = cacheKey ?? validURL.absoluteString
-        
-        var staleFallbackData: T? = nil
-        
-        if fallbackStrategy != .bypassCache,
-            let response: AO3CacheResponse<T> = try? await cache.get(forKey: key) {
-            
-            if let data = response.data {
-                if response.state == .upToDate || fallbackStrategy == .prioritiseCache {
-                    return data
-                }
-                
-                staleFallbackData = data
-            }
-        }
-        
-        do {
-            let result = try await taskTracker.track(key: key) {
-                let html = try await self.performRequest(url: validURL, method: .get, headers: headers)
-                return try await parser(html)
-            }
-            try? await cache.set(result, forKey: key)
-            return result
-        } catch {
-            if fallbackStrategy == .useCache, let staleData = staleFallbackData {
-                return staleData
-            }
-            throw error
-        }
+        let dissected = AO3Client.dissect(url: validURL)
+        let cacheID: AO3CacheID? = (dissected != .unknown) ? AO3CacheID(endpoint: dissected) : nil
+        let effectiveManualKey = cacheID != nil ? manualKey : (manualKey ?? validURL.absoluteString)
+        return try await fetchCachedItem(
+            url: validURL,
+            cacheID: cacheID,
+            manualKey: effectiveManualKey,
+            headers: headers,
+            fallbackStrategy: fallbackStrategy,
+            parser: parser
+        )
     }
     
     @inline(__always)
     internal func fetchCachedItem<T: Codable & Sendable>(
         endpoint: AO3Endpoint,
-        cacheKey: String? = nil,
+        manualKey: String? = nil,
         headers: [String: String]? = nil,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) async throws -> T
@@ -428,14 +467,61 @@ public final class AO3Client: Sendable {
         guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidURL
         }
-        
         return try await fetchCachedItem(
             url: url,
-            cacheKey: cacheKey,
+            cacheID: AO3CacheID(endpoint: endpoint),
+            manualKey: manualKey,
             headers: headers,
             fallbackStrategy: fallbackStrategy,
             parser: parser
         )
+    }
+
+    private func fetchCachedItem<T: Codable & Sendable>(
+        url validURL: URL,
+        cacheID: AO3CacheID?,
+        manualKey: String?,
+        headers: [String: String]?,
+        fallbackStrategy: AO3CacheFallbackStrategy,
+        parser: @Sendable @escaping (String) async throws -> T
+    ) async throws -> T {
+        let taskKey: String
+        switch (cacheID, manualKey) {
+        case (let id?, let manual?) where !manual.isEmpty:
+            taskKey = "\(id.id)-\(manual)"
+        case (let id?, _):
+            taskKey = id.id
+        case (nil, let manual?) where !manual.isEmpty:
+            taskKey = manual
+        default:
+            taskKey = validURL.absoluteString
+        }
+
+        var staleFallbackData: T? = nil
+
+        if fallbackStrategy != .bypassCache,
+           let response: AO3CacheResponse<T> = try? await cache.get(for: cacheID, manualKey: manualKey) {
+            if let data = response.data {
+                if response.state == .upToDate || fallbackStrategy == .prioritiseCache {
+                    return data
+                }
+                staleFallbackData = data
+            }
+        }
+
+        do {
+            let result = try await taskTracker.track(key: taskKey) {
+                let html = try await self.performRequest(url: validURL, method: .get, headers: headers)
+                return try await parser(html)
+            }
+            try? await cache.set(result, for: cacheID, manualKey: manualKey)
+            return result
+        } catch {
+            if fallbackStrategy == .useCache, let staleData = staleFallbackData {
+                return staleData
+            }
+            throw error
+        }
     }
 
 
@@ -527,11 +613,11 @@ public final class AO3Client: Sendable {
                         
                         await AO3RateLimiter.shared.imposePenalty(seconds: retrySeconds)
                     }
-                    throw URLError(URLError.Code(rawValue: 429))
+                    throw Self.httpStatusError(429)
                 }
                 
                 if !(200...299).contains(httpResponse.statusCode) {
-                    throw URLError(URLError.Code(rawValue: httpResponse.statusCode))
+                    throw Self.httpStatusError(httpResponse.statusCode)
                 }
                 
                 return data
@@ -544,12 +630,13 @@ public final class AO3Client: Sendable {
                 }
                 
                 if shouldRetry(for: error, request: request, currentAttempt: attempt, maxRetries: maxRetries) {
-                    let baseDelay = pow(2.0, Double(attempt)) // 2, 4, 8 seconds
+                    let baseDelay = Double(1 << min(attempt, 30)) // 2, 4, 8 seconds
                     let jitter = Double.random(in: 0...1.0)
                     let totalDelay = baseDelay + jitter
-                    let backoffDelay = UInt64((totalDelay) * 1_000_000_000)
+                    let backoffDelay = UInt64(totalDelay * 1_000_000_000)
+                    let roundedDelay = (totalDelay * 100).rounded() / 100
                     
-                    Logger.network.debug("Request failed. Retrying in \(String(format: "%.2f", totalDelay))s...")
+                    Logger.network.debug("Request failed. Retrying in \(roundedDelay)s...")
                     try await Task.sleep(nanoseconds: backoffDelay)
                     continue
                 } else {
@@ -567,19 +654,38 @@ public final class AO3Client: Sendable {
             return false
         }
         
+        if let statusCode = Self.httpStatusCode(from: error),
+           [429, 500, 502, 503, 504].contains(statusCode) {
+            return true
+        }
+        
         if let urlError = error as? URLError {
             switch urlError.code {
-            case .notConnectedToInternet, .timedOut, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost,
-                 URLError.Code(rawValue: 429),
-                 URLError.Code(rawValue: 500),
-                 URLError.Code(rawValue: 502),
-                 URLError.Code(rawValue: 503),
-                 URLError.Code(rawValue: 504):
+            case .notConnectedToInternet, .timedOut, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost:
                 return true
             default: return false
             }
         }
         return false
+    }
+
+    private static let httpStatusCodeUserInfoKey = "AO3HTTPStatusCode"
+
+    private static func httpStatusError(_ statusCode: Int) -> URLError {
+        let userInfo: [String: Any] = [httpStatusCodeUserInfoKey: statusCode]
+        #if canImport(Darwin)
+        return URLError(URLError.Code(rawValue: statusCode), userInfo: userInfo)
+        #else
+        return URLError(URLError.Code(rawValue: statusCode) ?? .badServerResponse, userInfo: userInfo)
+        #endif
+    }
+
+    private static func httpStatusCode(from error: Error) -> Int? {
+        guard let urlError = error as? URLError else { return nil }
+        if let stored = urlError.errorUserInfo[httpStatusCodeUserInfoKey] as? Int {
+            return stored
+        }
+        return urlError.code.rawValue > 0 ? urlError.code.rawValue : nil
     }
 
 

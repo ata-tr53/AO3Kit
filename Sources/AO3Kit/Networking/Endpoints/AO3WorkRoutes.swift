@@ -8,7 +8,7 @@
 import Foundation
 
 // MARK: - Work Routes
-public enum AO3WorksCollectionRoute: Equatable, Sendable {
+public enum AO3WorksCollectionRoute: AO3EndpointRoute {
     case index
     case new
     case `import`
@@ -36,7 +36,7 @@ public enum AO3WorksCollectionRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3WorkRoute: Equatable, Sendable {
+public enum AO3WorkRoute: AO3EndpointRoute {
     case main
     case fullWork
     case edit
@@ -163,7 +163,7 @@ public extension AO3WorkRoute {
     static var comments: AO3WorkRoute { .comments(.index) }
 }
 
-public enum AO3WorkChaptersRoute: Equatable, Sendable {
+public enum AO3WorkChaptersRoute: AO3EndpointRoute {
     case index
     case new
     case manage
@@ -191,7 +191,7 @@ public enum AO3WorkChaptersRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3ModeratedCommentsRoute: Equatable, Sendable {
+public enum AO3ModeratedCommentsRoute: AO3EndpointRoute {
     case index
     case new
     case unreviewed
@@ -233,7 +233,7 @@ public enum AO3ModeratedCommentsRoute: Equatable, Sendable {
 }
 
 // MARK: - Chapter Routes (Top-level /chapters/:id)
-public enum AO3ChapterRoute: Equatable, Sendable {
+public enum AO3ChapterRoute: AO3EndpointRoute {
     case main
     case edit
     case preview

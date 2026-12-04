@@ -15,7 +15,6 @@ internal extension AO3Client {
         let username = try await resolveCurrentUsername()
         return try await fetchCachedItem(
             endpoint: .user(username: username, route: .preferences),
-            cacheKey: "user_preferences_\(username)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseUserPreferences(html: html)
@@ -47,7 +46,6 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "user_preferences_\(username)")
-        await cache.invalidate(containing: "preferences")
+        await cache.invalidate(for: .user(username: username, route: .preferences), minimumRelation: .secondary)
     }
 }

@@ -32,7 +32,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
+        await cache.invalidate(for: .work(id: workID, route: .chapters(.index)), minimumRelation: .secondary)
     }
 
     func updateChapter(workID: Int, chapterID: Int, draft: AO3ChapterDraft) async throws {
@@ -58,8 +58,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
-        await cache.invalidate(containing: String(chapterID))
+        await cache.invalidate(for: .work(id: workID, route: .chapters(.edit(id: chapterID))), minimumRelation: .secondary)
     }
 
     func postChapterDraft(workID: Int, chapterID: Int) async throws {
@@ -83,8 +82,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
-        await cache.invalidate(containing: String(chapterID))
+        await cache.invalidate(for: .work(id: workID, route: .chapters(.post(id: chapterID))), minimumRelation: .secondary)
     }
 
     func deleteChapter(workID: Int, chapterID: Int) async throws {
@@ -108,8 +106,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
-        await cache.invalidate(containing: String(chapterID))
+        await cache.invalidate(for: .work(id: workID, route: .chapters(.confirmDelete(id: chapterID))), minimumRelation: .secondary)
     }
 
     func reorderChapters(workID: Int, chapterIDsInOrder: [Int]) async throws {
@@ -139,7 +136,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: String(workID))
+        await cache.invalidate(for: .work(id: workID, route: .chapters(.updatePositions)), minimumRelation: .secondary)
     }
 
     // MARK: - Helpers

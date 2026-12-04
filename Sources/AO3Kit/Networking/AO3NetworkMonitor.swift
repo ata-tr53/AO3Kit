@@ -6,12 +6,17 @@
 //
 
 import Foundation
+#if canImport(Network)
 import Network
+#endif
+#if canImport(OSLog)
 import OSLog
+#endif
 
 internal actor AO3NetworkMonitor {
     static let shared = AO3NetworkMonitor()
     
+    #if canImport(Network)
     private let monitor = NWPathMonitor()
     private var isConnected: Bool = true
     
@@ -34,4 +39,11 @@ internal actor AO3NetworkMonitor {
             throw URLError(.notConnectedToInternet)
         }
     }
+    #else
+    private init() {}
+    
+    func requireConnection() throws {
+        // NWPathMonitor is unavailable on Linux; let URLSession surface connectivity errors directly.
+    }
+    #endif
 }

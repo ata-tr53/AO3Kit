@@ -13,13 +13,10 @@ internal extension AO3Client {
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> [AO3FavoriteTag] {
         let username = try await resolveCurrentUsername()
-        guard let homeURL = AO3Endpoint.home.url() else {
-            throw AO3ClientError.invalidURL
-        }
 
         return try await fetchCachedItem(
-            url: homeURL,
-            cacheKey: "favorite_tags_\(username)",
+            endpoint: .home,
+            manualKey: "favorite_tags_\(username)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseFavoriteTags(html: html)
@@ -60,7 +57,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "favorite_tags")
+        await cache.invalidate(for: .user(username: username, route: .favoriteTags), minimumRelation: .secondary)
     }
 
     func removeFavoriteTag(named tagName: String) async throws {
@@ -100,7 +97,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "favorite_tags")
+        await cache.invalidate(for: .user(username: username, route: .favoriteTags), minimumRelation: .secondary)
     }
 
     private func removeFavoriteTag(
@@ -126,6 +123,6 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "favorite_tags")
+        await cache.invalidate(for: .user(username: username, route: .favoriteTags), minimumRelation: .secondary)
     }
 }

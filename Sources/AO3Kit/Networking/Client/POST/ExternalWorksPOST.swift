@@ -15,7 +15,6 @@ internal extension AO3Client {
     ) async throws -> AO3ExternalWork {
         try await fetchCachedItem(
             endpoint: .externalWork(.show(id: id)),
-            cacheKey: "external_work_\(id)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseExternalWork(html: html, id: id)
@@ -76,6 +75,9 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "bookmarks")
+        await cache.invalidate(for: .bookmarks(.index))
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .bookmarks(.index)), minimumRelation: .secondary)
+        }
     }
 }

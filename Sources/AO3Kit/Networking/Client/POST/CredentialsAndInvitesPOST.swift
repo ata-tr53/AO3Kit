@@ -111,7 +111,8 @@ internal extension AO3Client {
         }
 
         self.cachedUsername = newUsername
-        await cache.invalidate(containing: "/users/\(username)")
+        await cache.invalidate(for: .user(username: username, route: .changedUsername), minimumRelation: .secondary)
+        await cache.invalidate(for: .home)
     }
 
     func reconfirmEmail() async throws {
@@ -164,7 +165,6 @@ internal extension AO3Client {
         let username = try await resolveCurrentUsername()
         return try await fetchCachedItem(
             endpoint: .user(username: username, route: .invitations(.index)),
-            cacheKey: "user_invitations_\(username)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseUserInvitations(html: html)
@@ -194,7 +194,7 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(containing: "user_invitations_\(username)")
+        await cache.invalidate(for: .user(username: username, route: .invitations(.index)), minimumRelation: .secondary)
     }
 
     func requestUserInvitations(quantity: Int, reason: String) async throws {

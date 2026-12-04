@@ -8,7 +8,7 @@
 import Foundation
 
 // MARK: - Series Routes
-public enum AO3SeriesRoute: Equatable, Sendable {
+public enum AO3SeriesRoute: AO3EndpointRoute {
     case main
     case edit
     case confirmDelete
@@ -51,7 +51,7 @@ public extension AO3SeriesRoute {
 }
 
 // MARK: - News (Admin Posts) Routes
-public enum AO3NewsRoute: Equatable, Sendable {
+public enum AO3NewsRoute: AO3EndpointRoute {
     case main
     case drafts
     case new
@@ -107,7 +107,7 @@ public extension AO3NewsRoute {
     static var comments: AO3NewsRoute { .comments(.index) }
 }
 
-public enum AO3NewsCommentsRoute: Equatable, Sendable {
+public enum AO3NewsCommentsRoute: AO3EndpointRoute {
     case index, new, unreviewed, reviewAll
     case show(id: Int)
     case edit(id: Int)
@@ -125,7 +125,7 @@ public enum AO3NewsCommentsRoute: Equatable, Sendable {
 }
 
 // MARK: - Bookmarks & Comments
-public enum AO3BookmarkRoute: Equatable, Sendable {
+public enum AO3BookmarkRoute: AO3EndpointRoute {
     case index, new
     case show(id: Int)
     case edit(id: Int)
@@ -146,7 +146,7 @@ public enum AO3BookmarkRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3CommentRoute: Equatable, Sendable {
+public enum AO3CommentRoute: AO3EndpointRoute {
     case index, new
     case hideComments, showComments, addCommentReply
     case cancelCommentReply, cancelCommentEdit, deleteComment, cancelCommentDelete
@@ -180,13 +180,13 @@ public enum AO3CommentRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3PeopleRoute: Equatable, Sendable {
+public enum AO3PeopleRoute: AO3EndpointRoute {
     case index
     public var pathSuffix: String { "" }
 }
 
 // MARK: - External Works, Authors, Gifts, Invitations
-public enum AO3ExternalWorkRoute: Equatable, Sendable {
+public enum AO3ExternalWorkRoute: AO3EndpointRoute {
     case index, new, fetch
     case show(id: Int), edit(id: Int)
     case bookmarks(externalWorkID: Int, action: AO3ResourceAction<Int>)
@@ -205,7 +205,7 @@ public enum AO3ExternalWorkRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3ExternalAuthorRoute: Equatable, Sendable {
+public enum AO3ExternalAuthorRoute: AO3EndpointRoute {
     case index, new
     case show(id: Int), edit(id: Int)
     case names(authorID: Int, action: AO3ResourceAction<Int>)
@@ -235,7 +235,7 @@ public enum AO3ExternalAuthorRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3GiftRoute: Equatable, Sendable {
+public enum AO3GiftRoute: AO3EndpointRoute {
     case index
     case toggleRejected(id: Int)
     public var pathSuffix: String {
@@ -246,13 +246,13 @@ public enum AO3GiftRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3ChallengeRoute: String, Equatable, Sendable {
+public enum AO3ChallengeRoute: String, AO3EndpointRoute {
     case noCollection = "no_collection"
     case noChallenge = "no_challenge"
     public var pathSuffix: String { "/\(rawValue)" }
 }
 
-public enum AO3UserInviteRequestRoute: Equatable, Sendable {
+public enum AO3UserInviteRequestRoute: AO3EndpointRoute {
     case index, new, update
     case show(id: Int), edit(id: Int)
 
@@ -267,7 +267,7 @@ public enum AO3UserInviteRequestRoute: Equatable, Sendable {
     }
 }
 
-public enum AO3InviteRequestRoute: Equatable, Sendable {
+public enum AO3InviteRequestRoute: AO3EndpointRoute {
     case index, manage, status, resend, showAction
     case item(id: Int)
 
