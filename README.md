@@ -20,7 +20,7 @@ A modern, Swift 6 native client library for [Archive of Our Own (AO3)](https://a
 ## Requirements
 
 * Swift 6.4+
-* iOS 18.0+ / macOS 15.0+ / watchOS 11.0+ / tvOS 18.0+ / visionOS 2.0+ / Linux
+* iOS 18.0+ / macOS 15.0+ / watchOS 11.0+ / tvOS 18.0+ / visionOS 2.0+ / Linux / Android
 
 ## Installation
 

@@ -1,0 +1,21 @@
+name: CI (Android)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for Android
+        uses: skiptools/swift-android-action@v2
+        with:
+          android-api-level: 28
+          build-package: true
+          build-tests: false
+          run-tests: false
