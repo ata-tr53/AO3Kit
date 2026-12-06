@@ -7,8 +7,6 @@
 
 import Foundation
 
-import Foundation
-
 public enum AO3OperationalStatus: String, Codable, Sendable {
     case operational
     case degradedPerformance
@@ -18,9 +16,9 @@ public enum AO3OperationalStatus: String, Codable, Sendable {
     
     public var isOperational: Bool {
         switch self {
-        case .operational, .degradedPerformance, .underMaintenance:
+        case .operational, .degradedPerformance, .underMaintenance, .unknown:
             return true
-        case .notOperational, .unknown:
+        case .notOperational:
             return false
         }
     }

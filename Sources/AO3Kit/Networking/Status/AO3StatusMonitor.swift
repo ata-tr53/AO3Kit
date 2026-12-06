@@ -26,9 +26,11 @@ public actor AO3StatusMonitor {
     private let uptimeShowcaseBaseURL = "https://www.otwstatus.org/uptime_showcase"
     private let defaultAO3ComponentID = "w84xs5kg4lp6"
     private let feedURL = URL(string: "https://www.otwstatus.org/history.atom")!
+    private let requestTimeout: TimeInterval
     
-    public init(session: URLSession = .shared) {
+    public init(session: URLSession = .shared, requestTimeout: TimeInterval = 12) {
         self.session = session
+        self.requestTimeout = requestTimeout
         self.cache = AO3Cache(
             diskDirectoryName: "AO3KitStatusCache",
             defaultTTL: 600,
@@ -37,6 +39,10 @@ public actor AO3StatusMonitor {
             memoryCountLimit: 4,
             diskByteLimit: 1024 * 1024
         )
+    }
+    
+    private func makeRequest(url: URL) -> URLRequest {
+        URLRequest(url: url, timeoutInterval: requestTimeout)
     }
     
     // MARK: - Endpoints
@@ -87,7 +93,7 @@ public actor AO3StatusMonitor {
     }
     
     private func fetchAndParseFeed() async throws -> [AO3Incident] {
-        let (data, response) = try await session.data(from: feedURL)
+        let (data, response) = try await session.data(for: makeRequest(url: feedURL))
         
         guard let httpResponse = response as? HTTPURLResponse,
               (200...299).contains(httpResponse.statusCode) else {
@@ -99,7 +105,7 @@ public actor AO3StatusMonitor {
     }
     
     private func fetchAndParseStatusPage() async throws -> OTWStatusPageSnapshot {
-        async let mainPageTask = session.data(from: statusPageURL)
+        async let mainPageTask = session.data(for: makeRequest(url: statusPageURL))
         async let showcaseTask = fetchUptimeShowcaseHTML(componentID: defaultAO3ComponentID)
 
         let (data, response) = try await mainPageTask
@@ -137,7 +143,7 @@ public actor AO3StatusMonitor {
         components.queryItems = [URLQueryItem(name: "components", value: componentID)]
         guard let url = components.url else { return nil }
 
-        var request = URLRequest(url: url)
+        var request = makeRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let (data, response) = try await session.data(for: request)

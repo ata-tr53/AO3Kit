@@ -212,6 +212,20 @@ public final class AO3Client: Sendable {
         return allItems
     }
     
+    private static func filteredQueryCacheSuffix(for url: URL, dissected: AO3Endpoint) -> String {
+        switch dissected {
+        case .worksSearch, .tagsSearch, .bookmarksSearch, .peopleSearch, .autocomplete:
+            return ""
+        default:
+            break
+        }
+        guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
+            return ""
+        }
+        let relevant = items.filter { $0.name != "page" && $0.name != "view_adult" }
+        return relevant.ao3CacheKey
+    }
+
     @inline(__always)
     internal func fetchPaginated<T: Codable & Sendable & AO3Response>(
         url: URL?,
@@ -222,7 +236,13 @@ public final class AO3Client: Sendable {
         guard let validURL = url else { throw AO3ClientError.invalidURL }
         let dissected = AO3Client.dissect(url: validURL)
         let cacheID: AO3CacheID? = (dissected != .unknown) ? AO3CacheID(endpoint: dissected) : nil
-        let manualKey = cacheID != nil ? "page-\(page)" : "\(validURL.absoluteString)&page=\(page)"
+        let querySuffix = Self.filteredQueryCacheSuffix(for: validURL, dissected: dissected)
+        let manualKey: String
+        if cacheID != nil {
+            manualKey = querySuffix.isEmpty ? "page-\(page)" : "page-\(page)-\(querySuffix)"
+        } else {
+            manualKey = "\(validURL.absoluteString)&page=\(page)"
+        }
         return try await fetchPaginated(
             url: validURL,
             cacheID: cacheID,
@@ -304,7 +324,13 @@ public final class AO3Client: Sendable {
         let dissected = AO3Client.dissect(url: validURL)
         let cacheID: AO3CacheID? = (dissected != .unknown) ? AO3CacheID(endpoint: dissected) : nil
         let limitSuffix = maxPages != nil ? "fetchAll-limit-\(maxPages!)" : "fetchAll-unlimited"
-        let manualKey = cacheID != nil ? limitSuffix : "\(validURL.absoluteString)_\(limitSuffix)"
+        let querySuffix = Self.filteredQueryCacheSuffix(for: validURL, dissected: dissected)
+        let manualKey: String
+        if cacheID != nil {
+            manualKey = querySuffix.isEmpty ? limitSuffix : "\(limitSuffix)-\(querySuffix)"
+        } else {
+            manualKey = "\(validURL.absoluteString)_\(limitSuffix)"
+        }
 
         return try await fetchAllItems(
             url: validURL,
