@@ -11,12 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Typed HTTP Errors:** Added `.httpStatus(Int)`, `.notFound`, `.forbidden`, and `.rateLimited(retryAfter:)` to `AO3ClientError` (conforming to `Equatable` and `Sendable`), replacing `URLError` status-code smuggling.
 - **`AO3KudosResult` & Created IDs:** `leaveKudos` now returns `AO3KudosResult` (`.left` / `.alreadyLeft` on HTTP `422`); `bookmarks.create`, `postComment`, and `postGuestComment` now return `@discardableResult Int?` with the newly created ID when present.
 - **`AO3PageLimit`:** Migrated all `all...` pagination methods from `maxPages: Int? = nil` to `AO3PageLimit` (`.pages(10)` default, `.unlimited`, and `ExpressibleByIntegerLiteral`).
-- **Series & External-Work Bookmarks:** Added `AO3BookmarkedItem` and `public init` to `AO3FicBookmark`, with `ficPreview` as a computed convenience accessor.
+- **Series & External-Work Bookmarks:** Added `AO3BookmarkedItem`, `AO3BookmarkVisibility` + `isRec`, and `public init` to `AO3FicBookmark` and `AO3BookmarkPreview`, with deprecated `ficPreview` and `status` compatibility accessors.
+- **Result Provenance (`AO3Loaded<Value>`):** Wrapped cached read APIs in `AO3Loaded<Value>` with `AO3DataSource` (`.network` / `.cache(cachedAt:isStale:)`), backed by `cachedAt` tracking in `AO3Cache`.
 - **Typed Pseud Comment Overloads:** Added `AO3AuthorPseudLink` overloads and optional `pseudName: String? = nil` default to `postComment`.
 - **Raise-Only Limiter Delay:** Added `AO3RateLimiter.raiseMinimumDelay(to:)` and a 300 s default cap on `imposePenalty(seconds:)`.
 - **Android CI:** Added Android build verification workflow (`.github/workflows/ci-android.yml`).
+- **DocC Coverage & Toolchain Floor:** Added Quick Help / DocC documentation across all 13 public API scopes and lowered `swift-tools-version` from `6.4` to `6.2`.
 
 ### Fixed
+- **Cache Key Safety:** Made `ao3CacheKeySafe` injective (`~` -> `~7E`, space -> `~20`) and added case-insensitive-FS-safe `ao3DiskFileName` in `AO3Cache` and `AO3ImageStore` to prevent APFS collisions.
 - **Archive Warning & Rating Parsing:** Matched `"Underage Sex"`, `"Underage"`, and `"Choose Not To Use Archive Warnings"` case-insensitively with error logging for unrecognized warnings and ratings; fixed `parseSeriesLinks` `partIndex` extraction, protocol-relative URLs in `parseImage`, absolute URLs in `parseAuthorLink`, multi-block work skin CSS extraction, and ordered chapter extraction.
 - **Parser Health & Performance:** Added `parseElements` empty-result/missing-`#main` guards and partial-drop logging, sliced `<ol class="pagination">` before DOM parsing, and converted `AO3Parser` to an `enum`.
 - **Rate Limiter Reliability:** Switched `AO3RateLimiter` to `ContinuousClock` with a claim-on-ready loop, eliminating slot leaks on task cancellation and waiter bursts after penalties.
