@@ -173,14 +173,20 @@ public struct AO3Parser {
     }
     
     internal static func mapContentWarning(_ text: String) -> AO3ContentWarning? {
-        switch text {
-        case "Graphic Depictions Of Violence": return .graphic
-        case "Major Character Death": return .majorDeath
-        case "Rape/Non-Con": return .nonCon
-        case "Underage": return .underage
-        case "Creator Chose Not To Use Archive Warnings": return .noArchiveWarnings
-        case "No Archive Warnings Apply": return .noWarningsApply
-        default: return nil
+        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch normalized {
+        case "graphic depictions of violence": return .graphic
+        case "major character death": return .majorDeath
+        case "rape/non-con": return .nonCon
+        case "underage sex", "underage": return .underage
+        case "creator chose not to use archive warnings",
+             "choose not to use archive warnings": return .noArchiveWarnings
+        case "no archive warnings apply": return .noWarningsApply
+        default:
+            if !normalized.isEmpty {
+                Logger.parser.error("Unrecognized archive warning: \(text)")
+            }
+            return nil
         }
     }
     

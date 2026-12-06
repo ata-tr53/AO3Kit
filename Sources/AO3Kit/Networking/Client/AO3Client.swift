@@ -137,14 +137,10 @@ public final class AO3Client: Sendable {
     // MARK: URL Recognition
     public static func isAO3(url: URL) -> Bool {
         guard let host = url.host?.lowercased() else {
-            return validHosts.contains { url.absoluteString.contains($0) }
+            return false
         }
         
-        if validHosts.contains(host) {
-            return true
-        }
-        
-        return validHosts.contains { host.hasSuffix(".\($0)") }
+        return validHosts.contains(host) || validHosts.contains { host.hasSuffix(".\($0)") }
     }
     
     //-----------------------------------------------------------------------------------
