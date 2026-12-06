@@ -5,31 +5,39 @@
 //  Created by İsmail Ata Bayraktutan on 10.11.2026.
 //
 
+/// API scope for authenticated user session management, inbox, reading history, subscriptions, skins, preferences, authoring dashboard, and account settings.
 public struct AO3AccountAPI: Sendable {
     internal let client: AO3Client
     
     // MARK: Session State & Auth
     
+    /// Whether an authenticated session is currently active (based on `cachedUsername` or the `user_credentials` cookie).
     public var isLoggedIn: Bool { client.isLoggedIn }
+    /// The username of the currently authenticated user, if known.
     public var cachedUsername: String? { client.cachedUsername }
     
+    /// Authenticates with AO3 (`POST /users/login`), clears prior cached pages, and updates `cachedUsername`.
     @discardableResult
     public func login(username: String, password: String, rememberMe: Bool = true) async throws -> Bool {
         try await client.login(username: username, password: password, rememberMe: rememberMe)
     }
     
+    /// Clears local AO3 authentication cookies, cached tokens, and cached pages without making a network request.
     public func logout() {
         client.logout()
     }
     
+    /// Fetches basic identity info (username, default pseud, avatar) for the currently authenticated user.
     public func userLink(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AuthorLink> {
         try await client.fetchCurrentUser(fallbackStrategy: fallbackStrategy)
     }
     
+    /// Fetches the full public profile metadata for the currently authenticated user.
     public func profile(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AuthorMetadata> {
         try await client.fetchCurrentUserProfile(fallbackStrategy: fallbackStrategy)
     }
     
+    /// Fetches author statistics (`/users/:username/stats`) for the currently authenticated user.
     public func statistics(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3UserStatistics> {
         let username = try await client.resolveCurrentUsername()
         
@@ -44,6 +52,7 @@ public struct AO3AccountAPI: Sendable {
     
     // MARK: Inbox
     
+    /// Fetches a single page of inbox notifications (`/users/:username/inbox`).
     public func inboxPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -59,6 +68,7 @@ public struct AO3AccountAPI: Sendable {
         
     }
     
+    /// Fetches inbox notifications across pages up to `maxPages`.
     public func allInbox(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -76,12 +86,14 @@ public struct AO3AccountAPI: Sendable {
         
     }
     
+    /// Applies a bulk inbox action (mark read, mark unread, or delete) to the specified comment IDs.
     public func manageInbox(commentIDs: [Int], action: AO3InboxAction) async throws {
         try await client.manageInbox(commentIDs: commentIDs, action: action)
     }
     
     // MARK: Reading History & Marked for Later
     
+    /// Fetches a single page of the user's reading history or Marked for Later list.
     public func historyPage(
         showMarkedForLater: Bool = false,
         page: Int = 1,
@@ -96,6 +108,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
     
+    /// Fetches the user's reading history or Marked for Later list across pages up to `maxPages`.
     public func allHistory(
         showMarkedForLater: Bool = false,
         maxPages: AO3PageLimit = .pages(10),
@@ -112,16 +125,19 @@ public struct AO3AccountAPI: Sendable {
         )
     }
     
+    /// Deletes a single reading history entry by its reading ID.
     public func deleteFromHistory(readingID: Int) async throws {
         try await client.deleteFromHistory(readingID: readingID)
     }
     
+    /// Permanently clears the authenticated user's entire reading history.
     public func clearHistory() async throws {
         try await client.clearHistory()
     }
     
     // MARK: Subscriptions
     
+    /// Fetches a single page of the user's active subscriptions (`/users/:username/subscriptions`).
     public func subscriptionsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -130,6 +146,7 @@ public struct AO3AccountAPI: Sendable {
         return try await client.fetchSubscriptionsPage(for: username, page: page, fallbackStrategy: fallbackStrategy)
     }
     
+    /// Fetches the user's active subscriptions across pages up to `maxPages`.
     public func allSubscriptions(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -144,28 +161,34 @@ public struct AO3AccountAPI: Sendable {
         )
     }
     
+    /// Subscribes to or unsubscribes from any `AO3Subscribable` target (work, series, or user) based on its current state.
     public func toggleSubscription<Target: AO3Subscribable>(for target: Target) async throws {
         try await client.toggleSubscription(for: target)
     }
     
+    /// Subscribes to any `AO3Subscribable` target (work, series, or user).
     public func addSubscription<Target: AO3Subscribable>(for target: Target) async throws {
         try await client.addSubscription(for: target)
     }
     
+    /// Unsubscribes from an `AO3Subscribable` target.
     public func deleteSubscription<Target: AO3Subscribable>(for target: Target) async throws {
         try await client.deleteSubscription(for: target)
     }
     
+    /// Deletes a specific `AO3Subscription` record.
     public func deleteSubscription(for subscription: AO3Subscription) async throws {
         try await client.deleteSubscription(for: subscription)
     }
 
+    /// Permanently deletes all subscriptions for the authenticated user.
     public func deleteAllSubscriptions() async throws {
         try await client.deleteAllSubscriptions()
     }
     
     // MARK: Muted & Blocked Users
     
+    /// Fetches a single page of the user's muted or blocked accounts list.
     public func moderationListPage(
         _ type: AO3ModerationListType,
         page: Int = 1,
@@ -180,6 +203,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
     
+    /// Fetches the user's muted or blocked accounts list across pages up to `maxPages`.
     public func allModerationList(
         _ type: AO3ModerationListType,
         maxPages: AO3PageLimit = .pages(10),
@@ -196,46 +220,56 @@ public struct AO3AccountAPI: Sendable {
         )
     }
     
+    /// Blocks an `AO3Blockable` user.
     public func block<User: AO3Blockable>(_ target: User) async throws {
         try await client.blockUser(target: target)
     }
     
+    /// Unblocks an `AO3Blockable` user.
     public func unblock<User: AO3Blockable>(_ target: User) async throws {
         try await client.unblockUser(target: target)
     }
     
+    /// Mutes an `AO3Mutable` user.
     public func mute<User: AO3Mutable>(_ target: User) async throws {
         try await client.muteUser(target: target)
     }
     
+    /// Unmutes an `AO3Mutable` user.
     public func unmute<User: AO3Mutable>(_ target: User) async throws {
         try await client.unmuteUser(target: target)
     }
 
     // MARK: Favorite Tags
 
+    /// Fetches the authenticated user's favorite tags (up to 20).
     public func favoriteTags(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<[AO3FavoriteTag]> {
         try await client.fetchFavoriteTags(fallbackStrategy: fallbackStrategy)
     }
 
+    /// Adds a canonical tag by name to the user's favorite tags.
     public func addFavoriteTag(named tagName: String) async throws {
         try await client.addFavoriteTag(named: tagName)
     }
 
+    /// Adds any `AO3TagModel` to the user's favorite tags.
     public func addFavoriteTag<Tag: AO3TagModel>(_ tag: Tag) async throws {
         try await client.addFavoriteTag(named: tag.tagName)
     }
 
+    /// Removes a tag by name from the user's favorite tags.
     public func removeFavoriteTag(named tagName: String) async throws {
         try await client.removeFavoriteTag(named: tagName)
     }
 
+    /// Removes any `AO3TagModel` from the user's favorite tags.
     public func removeFavoriteTag<Tag: AO3TagModel>(_ tag: Tag) async throws {
         try await client.removeFavoriteTag(named: tag.tagName)
     }
 
+    /// Removes an `AO3FavoritableTag` using its stored favorite record ID when available.
     public func removeFavoriteTag<Tag: AO3FavoritableTag>(_ tag: Tag) async throws {
         if let recordID = tag.favoriteRecordID {
             try await client.removeFavoriteTag(recordID: recordID)
@@ -244,6 +278,7 @@ public struct AO3AccountAPI: Sendable {
         }
     }
 
+    /// Toggles favorite status for an `AO3FavoritableTag`.
     public func toggleFavoriteTag<Tag: AO3FavoritableTag>(_ tag: Tag) async throws {
         if tag.isFavorited {
             try await removeFavoriteTag(tag)
@@ -261,6 +296,7 @@ public struct AO3AccountAPI: Sendable {
 
     // MARK: Site Skins
 
+    /// Fetches a single page of public AO3 site skins (`/skins`).
     public func publicSkinsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -268,6 +304,7 @@ public struct AO3AccountAPI: Sendable {
         try await client.fetchPublicSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
     }
 
+    /// Fetches public AO3 site skins across pages up to `maxPages`.
     public func allPublicSkins(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -280,6 +317,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of the authenticated user's custom site and work skins.
     public func userSkinsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -287,6 +325,7 @@ public struct AO3AccountAPI: Sendable {
         try await client.fetchUserSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
     }
 
+    /// Fetches the authenticated user's custom skins across pages up to `maxPages`.
     public func allUserSkins(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -299,18 +338,22 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Activates a site skin by numeric ID (`POST /skins/:id/set`).
     public func setSkin(id skinID: Int) async throws {
         try await client.setSkin(id: skinID)
     }
 
+    /// Activates a site skin for any `AO3SkinModel`.
     public func setSkin<Skin: AO3SkinModel>(_ skin: Skin) async throws {
         try await client.setSkin(id: skin.id)
     }
 
+    /// Reverts the account to AO3's default site skin (`POST /skins/unset`).
     public func unsetSkin() async throws {
         try await client.unsetSkin()
     }
 
+    /// Fetches full skin details (including CSS) by numeric skin ID (`/skins/:id`).
     public func skinDetails(
         id skinID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -318,6 +361,7 @@ public struct AO3AccountAPI: Sendable {
         try await client.fetchSkinDetails(id: skinID, fallbackStrategy: fallbackStrategy)
     }
 
+    /// Fetches full skin details for any `AO3SkinModel`.
     public func skinDetails<Skin: AO3SkinModel>(
         for skin: Skin,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -325,49 +369,59 @@ public struct AO3AccountAPI: Sendable {
         try await client.fetchSkinDetails(id: skin.id, fallbackStrategy: fallbackStrategy)
     }
 
+    /// Previews a site skin for the current session without saving it to preferences (`GET /skins/:id/preview`).
     public func previewSkin(id skinID: Int) async throws {
         try await client.previewSkin(id: skinID)
     }
 
+    /// Previews any `AO3SkinModel` for the current session.
     public func previewSkin<Skin: AO3SkinModel>(_ skin: Skin) async throws {
         try await client.previewSkin(id: skin.id)
     }
 
+    /// Creates a new site or work skin (`POST /skins`), returning the created skin ID if parsed.
     @discardableResult
     public func createSkin(_ draft: AO3SkinDraft) async throws -> Int? {
         try await client.createSkin(draft)
     }
 
+    /// Updates an existing custom skin by ID (`PATCH /skins/:id`).
     public func updateSkin(id skinID: Int, draft: AO3SkinDraft) async throws {
         try await client.updateSkin(id: skinID, draft: draft)
     }
 
+    /// Updates an existing custom skin for any `AO3SkinModel`.
     public func updateSkin<Skin: AO3SkinModel>(_ skin: Skin, draft: AO3SkinDraft) async throws {
         try await client.updateSkin(id: skin.id, draft: draft)
     }
 
+    /// Permanently deletes a custom skin by ID (`DELETE /skins/:id`).
     public func deleteSkin(id skinID: Int) async throws {
         try await client.deleteSkin(id: skinID)
     }
 
+    /// Permanently deletes a custom skin for any `AO3SkinModel`.
     public func deleteSkin<Skin: AO3SkinModel>(_ skin: Skin) async throws {
         try await client.deleteSkin(id: skin.id)
     }
 
     // MARK: User Preferences
 
+    /// Fetches the authenticated user's account preferences (`/users/:username/preferences`).
     public func preferences(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3UserPreferences> {
         try await client.fetchUserPreferences(fallbackStrategy: fallbackStrategy)
     }
 
+    /// Saves updated account preferences (`PATCH /users/:username/preferences`).
     public func updatePreferences(_ preferences: AO3UserPreferences) async throws {
         try await client.updateUserPreferences(preferences)
     }
 
     // MARK: Author & User Dashboard (Drafts, Collected Works, Collections, Related Works, Creatorships)
 
+    /// Fetches a single page of the user's unposted draft works (`/users/:username/works/drafts`).
     public func draftsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -381,6 +435,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches the user's unposted draft works across pages up to `maxPages`.
     public func allDrafts(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -396,6 +451,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of the user's works that belong to collections (`/users/:username/works/collected`).
     public func collectedWorksPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -409,6 +465,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches the user's collected works across pages up to `maxPages`.
     public func allCollectedWorks(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -424,6 +481,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of collections owned or joined by the authenticated user.
     public func collectionsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -437,6 +495,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches collections owned or joined by the authenticated user across pages up to `maxPages`.
     public func allCollections(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -452,6 +511,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches related works (inspired-by / translation links) for the authenticated user.
     public func relatedWorks(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<[AO3RelatedWork]> {
@@ -459,32 +519,39 @@ public struct AO3AccountAPI: Sendable {
         return try await client.fetchRelatedWorks(for: username, fallbackStrategy: fallbackStrategy)
     }
 
+    /// Approves a pending related-work link by its ID.
     public func approveRelatedWork(id relatedWorkID: Int) async throws {
         try await client.approveRelatedWork(id: relatedWorkID)
     }
 
+    /// Approves a pending `AO3RelatedWork` link.
     public func approveRelatedWork(_ relatedWork: AO3RelatedWork) async throws {
         try await client.approveRelatedWork(id: relatedWork.id)
     }
 
+    /// Removes or rejects a related-work link by its ID.
     public func removeRelatedWork(id relatedWorkID: Int) async throws {
         try await client.removeRelatedWork(id: relatedWorkID)
     }
 
+    /// Removes or rejects an `AO3RelatedWork` link.
     public func removeRelatedWork(_ relatedWork: AO3RelatedWork) async throws {
         try await client.removeRelatedWork(id: relatedWork.id)
     }
 
+    /// Fetches pending co-creator invitations (`/users/:username/creatorships`).
     public func coCreatorRequests(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<[AO3CoCreatorRequest]> {
         try await client.fetchCoCreatorRequests(fallbackStrategy: fallbackStrategy)
     }
 
+    /// Accepts (`true`) or rejects (`false`) one or more pending co-creator requests by ID.
     public func respondToCoCreatorRequests(ids: [Int], accept: Bool) async throws {
         try await client.respondToCoCreatorRequests(ids: ids, accept: accept)
     }
 
+    /// Accepts or rejects a single `AO3CoCreatorRequest`.
     public func respondToCoCreatorRequest(_ request: AO3CoCreatorRequest, accept: Bool) async throws {
         try await client.respondToCoCreatorRequests(ids: [request.id], accept: accept)
     }
@@ -498,36 +565,44 @@ public struct AO3AccountAPI: Sendable {
 
     // MARK: Profile & Pseuds Editing
 
+    /// Fetches the current editable profile form values (`GET /users/:username/profile/edit`).
     public func profileDraft() async throws -> AO3ProfileDraft {
         try await client.fetchProfileDraft()
     }
 
+    /// Updates the authenticated user's profile bio, title, and metadata (`PATCH /users/:username/profile`).
     public func updateProfile(_ draft: AO3ProfileDraft) async throws {
         try await client.updateProfile(draft)
     }
 
+    /// Creates a new pseud on the authenticated user's account (`POST /users/:username/pseuds`).
     public func createPseud(_ draft: AO3PseudDraft) async throws {
         try await client.createPseud(draft)
     }
 
+    /// Updates an existing pseud by its current name (`PATCH /users/:username/pseuds/:name`).
     public func updatePseud(named currentName: String, draft: AO3PseudDraft) async throws {
         try await client.updatePseud(named: currentName, draft: draft)
     }
 
+    /// Updates an existing `AO3AuthorPseudLink`.
     public func updatePseud(_ pseud: AO3AuthorPseudLink, draft: AO3PseudDraft) async throws {
         try await client.updatePseud(named: pseud.pseudName, draft: draft)
     }
 
+    /// Permanently deletes a pseud by name (`DELETE /users/:username/pseuds/:name`).
     public func deletePseud(named name: String) async throws {
         try await client.deletePseud(named: name)
     }
 
+    /// Permanently deletes an `AO3AuthorPseudLink`.
     public func deletePseud(_ pseud: AO3AuthorPseudLink) async throws {
         try await client.deletePseud(named: pseud.pseudName)
     }
 
     // MARK: Collection Items (Approving / Rejecting Collection Invites)
 
+    /// Fetches a single page of collection item invitations for the user's works (`/users/:username/collection_items`).
     public func collectionItemsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -541,6 +616,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches collection item invitations across pages up to `maxPages`.
     public func allCollectionItems(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -556,6 +632,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Approves, rejects, or removes collection item invitations in bulk.
     public func updateCollectionItems(
         decisions: [Int: AO3CollectionItemStatus] = [:],
         removeIDs: [Int] = []
@@ -565,52 +642,63 @@ public struct AO3AccountAPI: Sendable {
 
     // MARK: Credentials & Password Reset
 
+    /// Requests an AO3 password reset email for the given username or email address.
     public func requestPasswordReset(loginOrEmail: String) async throws {
         try await client.requestPasswordReset(loginOrEmail: loginOrEmail)
     }
 
+    /// Changes the authenticated user's password.
     public func changePassword(currentPassword: String, newPassword: String) async throws {
         try await client.changePassword(currentPassword: currentPassword, newPassword: newPassword)
     }
 
+    /// Changes the authenticated user's email address.
     public func changeEmail(currentPassword: String, newEmail: String) async throws {
         try await client.changeEmail(currentPassword: currentPassword, newEmail: newEmail)
     }
 
+    /// Changes the authenticated user's AO3 username.
     public func changeUsername(currentPassword: String, newUsername: String) async throws {
         try await client.changeUsername(currentPassword: currentPassword, newUsername: newUsername)
     }
 
+    /// Resends the email confirmation link for a pending email change.
     public func reconfirmEmail() async throws {
         try await client.reconfirmEmail()
     }
 
     // MARK: Invite Queue & Invitations
 
+    /// Adds an email address to AO3's public invitation queue (`POST /invite_requests`).
     public func requestInvitation(email: String) async throws {
         try await client.requestInvitation(email: email)
     }
 
+    /// Checks the invitation queue position and estimated send date for an email address.
     public func inviteQueueStatus(forEmail email: String) async throws -> AO3InviteQueueStatus {
         try await client.fetchInviteQueueStatus(email: email)
     }
 
+    /// Fetches the authenticated user's available and sent AO3 invitations.
     public func invitations(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<[AO3Invitation]> {
         try await client.fetchUserInvitations(fallbackStrategy: fallbackStrategy)
     }
 
+    /// Sends one of the authenticated user's available invitations to a friend's email address.
     public func inviteFriend(email: String) async throws {
         try await client.inviteFriend(email: email)
     }
 
+    /// Requests additional invitations from AO3 support for the authenticated user.
     public func requestUserInvitations(quantity: Int, reason: String) async throws {
         try await client.requestUserInvitations(quantity: quantity, reason: reason)
     }
 
     // MARK: Challenge Dashboard (Signups, Assignments, Claims, Tag Sets, Nominations)
 
+    /// Fetches a single page of the user's challenge signups (`/users/:username/signups`).
     public func signupsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -624,6 +712,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches the user's challenge signups across pages up to `maxPages`.
     public func allSignups(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -639,6 +728,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of the user's challenge assignments (`/users/:username/assignments`).
     public func assignmentsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -652,6 +742,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches the user's challenge assignments across pages up to `maxPages`.
     public func allAssignments(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -667,6 +758,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of the user's prompt meme claims (`/users/:username/claims`).
     public func claimsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -680,6 +772,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches the user's prompt meme claims across pages up to `maxPages`.
     public func allClaims(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -695,6 +788,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of tag sets owned or maintained by the user (`/users/:username/tag_sets`).
     public func tagSetsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -708,6 +802,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches the user's tag sets across pages up to `maxPages`.
     public func allTagSets(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -723,6 +818,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of the user's tag set nominations (`/users/:username/nominations`).
     public func nominationsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -736,6 +832,7 @@ public struct AO3AccountAPI: Sendable {
         )
     }
 
+    /// Fetches the user's tag set nominations across pages up to `maxPages`.
     public func allNominations(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
