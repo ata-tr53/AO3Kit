@@ -17,13 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Raise-Only Limiter Delay:** Added `AO3RateLimiter.raiseMinimumDelay(to:)` and a 300 s default cap on `imposePenalty(seconds:)`.
 - **Android CI:** Added Android build verification workflow (`.github/workflows/ci-android.yml`).
 - **DocC Coverage & Toolchain Floor:** Added Quick Help / DocC documentation across all 13 public API scopes and lowered `swift-tools-version` from `6.4` to `6.2`.
+- **Lazy `AsyncSequence` Pagination (`AO3PageSequence`):** Added `AO3PageSequence` and lazy `...Pages(...)` streaming methods across all paginated `EntryPoints/` scopes.
+- **Response Model Initializers & Cache Schema Versioning:** Added `public init` to all remaining response structs, made stored `id` properties immutable (`let`), and added `AO3Cache.schemaVersion` to disk envelopes so outdated cached schemas evict cleanly.
+- **Configurable Rate-Limit Fast-Fail & Image Host Allowlist:** Added `maxAutomaticRetryAfter` (default `30` s) to fail fast instead of sleeping through long `Retry-After` penalties, and optional `restrictImagesToAO3Hosts` (default `false`) on `AO3Client.init`.
+
+### Changed
+- **Unified Parameter Labels:** Standardized argument labels across `EntryPoints/` (`for:`, `in:`, `to:`, `id:`/`_`, and `on:`-first `postComment`/`postGuestComment`).
 
 ### Fixed
 - **Cache Key Safety:** Made `ao3CacheKeySafe` injective (`~` -> `~7E`, space -> `~20`) and added case-insensitive-FS-safe `ao3DiskFileName` in `AO3Cache` and `AO3ImageStore` to prevent APFS collisions.
-- **Archive Warning & Rating Parsing:** Matched `"Underage Sex"`, `"Underage"`, and `"Choose Not To Use Archive Warnings"` case-insensitively with error logging for unrecognized warnings and ratings; fixed `parseSeriesLinks` `partIndex` extraction, protocol-relative URLs in `parseImage`, absolute URLs in `parseAuthorLink`, multi-block work skin CSS extraction, and ordered chapter extraction.
+- **Archive Warning & Rating Parsing:** Matched `"Underage Sex"`, `"Underage"`, and `"Choose Not To Use Archive Warnings"` case-insensitively with error logging for unrecognized warnings and ratings; fixed `parseSeriesLinks` `partIndex` extraction, protocol-relative URLs in `parseImage`, absolute URLs in `parseAuthorLink`, multi-block work skin CSS extraction, `<br>` / list-item preservation in `extractText`, and ordered chapter extraction.
 - **Parser Health & Performance:** Added `parseElements` empty-result/missing-`#main` guards and partial-drop logging, sliced `<ol class="pagination">` before DOM parsing, and converted `AO3Parser` to an `enum`.
 - **Rate Limiter Reliability:** Switched `AO3RateLimiter` to `ContinuousClock` with a claim-on-ready loop, eliminating slot leaks on task cancellation and waiter bursts after penalties.
-- **Networking & Outage Handling:** Made `AO3OperationalStatus.unknown` fail open, added a 12 s timeout to `AO3StatusMonitor`, added RFC 7231 HTTP-date `Retry-After` and `503` backoff, routed `downloadWork` through `executeNetworkCall` with filename sanitization, derived XHR `Origin` dynamically, narrowed POST CSRF body retries, and fixed an early-cancellation race in `URLSession+Linux`.
+- **Networking & Outage Handling:** Made `AO3OperationalStatus.unknown` fail open, added a 12 s timeout to `AO3StatusMonitor`, added RFC 7231 HTTP-date `Retry-After` and `503` backoff, routed `downloadWork` through `executeNetworkCall` with filename sanitization, derived XHR `Origin` dynamically, narrowed POST CSRF body retries, added last-waiter cancellation to `AO3TaskTracker`, and fixed an early-cancellation race in `URLSession+Linux`.
 - **Cache & Session Isolation:** Preserved filter query items in paginated cache keys, gated stale-cache fallback on transient errors (always rethrowing cancellation), cleared cache on login/logout, fixed `isLoggedIn` guest `_otwarchive_session` false-positives, wired `@Observable` tracking for `cachedUsername`, added atomic + file-protected disk writes on `AO3Cache`/`AO3ImageStore`, validated image URL schemes, and rate-limited AO3-hosted image fetches.
 - **Destructive Safety:** Removed the default `useDefaultPseud = true` argument from `WorksAPI.orphan`.
 
