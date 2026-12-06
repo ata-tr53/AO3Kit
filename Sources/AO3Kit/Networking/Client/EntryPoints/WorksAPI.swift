@@ -239,7 +239,7 @@ public struct AO3WorksAPI: Sendable {
         workID: Int,
         format: AO3DownloadFormat,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3WorkDownload> {
+    ) async throws -> AO3WorkDownload {
         try await client.downloadWork(workID: workID, format: format, fallbackStrategy: fallbackStrategy)
     }
 
@@ -247,7 +247,7 @@ public struct AO3WorksAPI: Sendable {
         _ fic: Fic,
         format: AO3DownloadFormat,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3WorkDownload> {
+    ) async throws -> AO3WorkDownload {
         try await client.downloadWork(workID: fic.id, format: format, fallbackStrategy: fallbackStrategy)
     }
 
