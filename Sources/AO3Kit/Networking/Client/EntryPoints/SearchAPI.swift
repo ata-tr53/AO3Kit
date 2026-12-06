@@ -5,11 +5,13 @@
 //  Created by İsmail Ata Bayraktutan on 10.11.2026.
 //
 
+/// API scope for AO3 global search (works, bookmarks, tags, people) and autocomplete endpoints.
 public struct AO3SearchAPI: Sendable {
     internal let client: AO3Client
     
     // MARK: - Autocomplete
     
+    /// Queries an AO3 autocomplete endpoint (`/autocomplete/:type`) for suggestions matching `term`.
     public func autocomplete(
         scope: AO3AutocompleteScope,
         for term: String,
@@ -20,6 +22,7 @@ public struct AO3SearchAPI: Sendable {
     
     // MARK: - Works Search
     
+    /// Fetches a single page of works matching `filter` (`/works/search`).
     public func worksPage(
         filter: AO3WorkSearchFilter,
         page: Int = 1,
@@ -33,6 +36,7 @@ public struct AO3SearchAPI: Sendable {
         )
     }
     
+    /// Fetches works matching `filter` across pages up to `maxPages` (`/works/search`).
     public func allWorks(
         filter: AO3WorkSearchFilter,
         maxPages: AO3PageLimit = .pages(10),
@@ -50,6 +54,7 @@ public struct AO3SearchAPI: Sendable {
     
     // MARK: - Bookmarks Search
     
+    /// Fetches a single page of bookmarks matching `filter` (`/bookmarks/search`).
     public func bookmarksPage(
         filter: AO3BookmarkSearchFilter,
         page: Int = 1,
@@ -63,6 +68,7 @@ public struct AO3SearchAPI: Sendable {
         )
     }
     
+    /// Fetches bookmarks matching `filter` across pages up to `maxPages` (`/bookmarks/search`).
     public func allBookmarks(
         filter: AO3BookmarkSearchFilter,
         maxPages: AO3PageLimit = .pages(10),
@@ -80,6 +86,7 @@ public struct AO3SearchAPI: Sendable {
     
     // MARK: - Tags Search
     
+    /// Fetches a single page of tags matching `filter` (`/tags/search`).
     public func tagsPage(
         filter: AO3TagSearchFilter,
         page: Int = 1,
@@ -93,6 +100,7 @@ public struct AO3SearchAPI: Sendable {
         )
     }
     
+    /// Fetches tags matching `filter` across pages up to `maxPages` (`/tags/search`).
     public func allTags(
         filter: AO3TagSearchFilter,
         maxPages: AO3PageLimit = .pages(10),
@@ -110,6 +118,7 @@ public struct AO3SearchAPI: Sendable {
     
     // MARK: - People Search
     
+    /// Fetches a single page of users/pseuds matching `filter` (`/people/search`).
     public func peoplePage(
         filter: AO3PeopleSearchFilter,
         page: Int = 1,
@@ -123,6 +132,7 @@ public struct AO3SearchAPI: Sendable {
         )
     }
     
+    /// Fetches users/pseuds matching `filter` across pages up to `maxPages` (`/people/search`).
     public func allPeople(
         filter: AO3PeopleSearchFilter,
         maxPages: AO3PageLimit = .pages(10),

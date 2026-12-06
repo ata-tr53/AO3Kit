@@ -5,10 +5,11 @@
 //  Created by İsmail Ata Bayraktutan on 10.11.2026.
 //
 
-
+/// API scope for fetching AO3 Admin Posts (official news and announcements).
 public struct AO3NewsAPI: Sendable {
     internal let client: AO3Client
     
+    /// Fetches a single AO3 Admin Post by its numeric ID (`/admin_posts/:id`).
     public func post(for id: Int, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AdminPost> {
         return try await client.fetchCachedItem(endpoint: .news(id: id), fallbackStrategy: fallbackStrategy) { html in
             try AO3Parser.parseAdminPost(html: html)
@@ -17,6 +18,7 @@ public struct AO3NewsAPI: Sendable {
     
     // MARK: Pagination
     
+    /// Fetches a single page of AO3 Admin Posts (`/admin_posts`).
     public func page(page: Int = 1, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3PaginatedResult<AO3AdminPost>> {
         
         return try await client.fetchPaginated(
@@ -28,6 +30,7 @@ public struct AO3NewsAPI: Sendable {
         
     }
     
+    /// Fetches AO3 Admin Posts across pages up to `maxPages` (`/admin_posts`).
     public func all(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,

@@ -5,21 +5,25 @@
 //  Created by İsmail Ata Bayraktutan on 10.11.2026.
 //
 
+/// API scope for browsing and interacting with AO3 collections, subcollections, challenges, participants, and prompts.
 public struct AO3CollectionsAPI: Sendable {
     internal let client: AO3Client
     
+    /// Fetches a collection's full profile metadata by its slug ID (`/collections/:id/profile`).
     public func profile(for id: String, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3Collection> {
         return try await client.fetchCachedItem(endpoint: .collection(name: id, route: .profile), fallbackStrategy: fallbackStrategy) { html in
             try AO3Parser.parseCollectionProfile(html: html, collectionID: id)
         }
     }
     
+    /// Fetches a collection's full profile metadata for any `AO3CollectionModel`.
     public func profile<Collection: AO3CollectionModel>(for collection: Collection, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3Collection> {
         try await self.profile(for: collection.id, fallbackStrategy: fallbackStrategy)
     }
     
     // MARK: Subcollections
     
+    /// Fetches a single page of subcollections inside a collection (`/collections/:id/collections`).
     public func subcollectionsPage(for collectionID: String, page: Int = 1, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3PaginatedResult<AO3CollectionPreview>> {
         return try await client.fetchPaginated(
             endpoint: .collection(name: collectionID, route: .collections),
@@ -29,10 +33,12 @@ public struct AO3CollectionsAPI: Sendable {
         )
     }
     
+    /// Fetches a single page of subcollections for any `AO3CollectionModel`.
     public func subcollectionsPage<Collection: AO3CollectionModel>(for collection: Collection, page: Int = 1, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3PaginatedResult<AO3CollectionPreview>> {
         try await self.subcollectionsPage(for: collection.id, page: page, fallbackStrategy: fallbackStrategy)
     }
     
+    /// Fetches subcollections inside a collection across pages up to `maxPages`.
     public func allSubcollections(
         for collectionID: String,
         maxPages: AO3PageLimit = .pages(10),
@@ -48,6 +54,7 @@ public struct AO3CollectionsAPI: Sendable {
         )
     }
     
+    /// Fetches subcollections for any `AO3CollectionModel` across pages up to `maxPages`.
     public func allSubcollections<Collection: AO3CollectionModel>(
         for collection: Collection,
         maxPages: AO3PageLimit = .pages(10),
@@ -59,6 +66,7 @@ public struct AO3CollectionsAPI: Sendable {
 
     // MARK: Browse & Open Challenges
 
+    /// Fetches a single page from AO3's global collections directory (`/collections`).
     public func browsePage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -71,6 +79,7 @@ public struct AO3CollectionsAPI: Sendable {
         )
     }
 
+    /// Fetches collections from AO3's global directory across pages up to `maxPages`.
     public func allBrowse(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
@@ -85,6 +94,7 @@ public struct AO3CollectionsAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of open AO3 challenges filtered by `kind` (all, gift exchanges, or prompt memes).
     public func openChallengesPage(
         kind: AO3ChallengeKind = .all,
         page: Int = 1,
@@ -98,6 +108,7 @@ public struct AO3CollectionsAPI: Sendable {
         )
     }
 
+    /// Fetches open AO3 challenges filtered by `kind` across pages up to `maxPages`.
     public func allOpenChallenges(
         kind: AO3ChallengeKind = .all,
         maxPages: AO3PageLimit = .pages(10),
@@ -115,6 +126,7 @@ public struct AO3CollectionsAPI: Sendable {
 
     // MARK: Collection Fandoms & Tags
 
+    /// Fetches all fandoms represented in a collection (`/collections/:id/fandoms`).
     public func fandoms(
         in collectionID: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -127,6 +139,7 @@ public struct AO3CollectionsAPI: Sendable {
         }
     }
 
+    /// Fetches all fandoms represented in any `AO3CollectionModel`.
     public func fandoms<Collection: AO3CollectionModel>(
         in collection: Collection,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -134,6 +147,7 @@ public struct AO3CollectionsAPI: Sendable {
         try await fandoms(in: collection.id, fallbackStrategy: fallbackStrategy)
     }
 
+    /// Fetches all tags used in a collection (`/collections/:id/tags`).
     public func tags(
         in collectionID: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -146,6 +160,7 @@ public struct AO3CollectionsAPI: Sendable {
         }
     }
 
+    /// Fetches all tags used in any `AO3CollectionModel`.
     public func tags<Collection: AO3CollectionModel>(
         in collection: Collection,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
@@ -155,6 +170,7 @@ public struct AO3CollectionsAPI: Sendable {
 
     // MARK: People / Participants
 
+    /// Fetches a single page of participants/members in a collection (`/collections/:id/people`).
     public func peoplePage(
         in collectionID: String,
         page: Int = 1,
@@ -168,6 +184,7 @@ public struct AO3CollectionsAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of participants/members in any `AO3CollectionModel`.
     public func peoplePage<Collection: AO3CollectionModel>(
         in collection: Collection,
         page: Int = 1,
@@ -176,6 +193,7 @@ public struct AO3CollectionsAPI: Sendable {
         try await peoplePage(in: collection.id, page: page, fallbackStrategy: fallbackStrategy)
     }
 
+    /// Fetches participants/members in a collection across pages up to `maxPages`.
     public func allPeople(
         in collectionID: String,
         maxPages: AO3PageLimit = .pages(10),
@@ -191,6 +209,7 @@ public struct AO3CollectionsAPI: Sendable {
         )
     }
 
+    /// Fetches participants/members in any `AO3CollectionModel` across pages up to `maxPages`.
     public func allPeople<Collection: AO3CollectionModel>(
         in collection: Collection,
         maxPages: AO3PageLimit = .pages(10),
@@ -207,6 +226,7 @@ public struct AO3CollectionsAPI: Sendable {
 
     // MARK: Prompts / Requests
 
+    /// Fetches a single page of challenge prompts/requests in a collection (`/collections/:id/requests`).
     public func requestsPage(
         in collectionID: String,
         page: Int = 1,
@@ -220,6 +240,7 @@ public struct AO3CollectionsAPI: Sendable {
         )
     }
 
+    /// Fetches a single page of challenge prompts/requests in any `AO3CollectionModel`.
     public func requestsPage<Collection: AO3CollectionModel>(
         in collection: Collection,
         page: Int = 1,
@@ -228,6 +249,7 @@ public struct AO3CollectionsAPI: Sendable {
         try await requestsPage(in: collection.id, page: page, fallbackStrategy: fallbackStrategy)
     }
 
+    /// Fetches challenge prompts/requests in a collection across pages up to `maxPages`.
     public func allRequests(
         in collectionID: String,
         maxPages: AO3PageLimit = .pages(10),
@@ -243,6 +265,7 @@ public struct AO3CollectionsAPI: Sendable {
         )
     }
 
+    /// Fetches challenge prompts/requests in any `AO3CollectionModel` across pages up to `maxPages`.
     public func allRequests<Collection: AO3CollectionModel>(
         in collection: Collection,
         maxPages: AO3PageLimit = .pages(10),
@@ -259,18 +282,22 @@ public struct AO3CollectionsAPI: Sendable {
 
     // MARK: Join & Leave
 
+    /// Joins a collection as a participant (`POST /collections/:id/participants/join`).
     public func join(collectionID: String) async throws {
         try await client.joinCollection(id: collectionID)
     }
 
+    /// Joins any `AO3CollectionModel` as a participant.
     public func join<Collection: AO3CollectionModel>(_ collection: Collection) async throws {
         try await client.joinCollection(id: collection.id)
     }
 
+    /// Leaves a collection (`DELETE /collections/:id/participants`).
     public func leave(collectionID: String) async throws {
         try await client.leaveCollection(id: collectionID)
     }
 
+    /// Leaves any `AO3CollectionModel`.
     public func leave<Collection: AO3CollectionModel>(_ collection: Collection) async throws {
         try await client.leaveCollection(id: collection.id)
     }
