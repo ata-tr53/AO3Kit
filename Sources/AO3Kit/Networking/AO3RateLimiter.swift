@@ -10,19 +10,35 @@ import Foundation
 public actor AO3RateLimiter {
     public static let shared = AO3RateLimiter()
     
-    private var lastScheduledTime: Date = .distantPast
-    private var penaltyUntil: Date = .distantPast
-    private let minimumDelay: TimeInterval
+    private let clock = ContinuousClock()
+    private var lastScheduledTime: ContinuousClock.Instant? = nil
+    private var penaltyUntil: ContinuousClock.Instant? = nil
+    private let floorDelay: TimeInterval
+    private var minimumDelay: TimeInterval
     private let degradedMultiplier: Double
+    private let maxPenalty: TimeInterval
     private var currentStatus: AO3OperationalStatus = .operational
     
-    public init(minimumDelay: TimeInterval = 0.5, degradedMultiplier: Double = 2.0) {
-        self.minimumDelay = minimumDelay
+    public init(
+        minimumDelay: TimeInterval = 0.5,
+        degradedMultiplier: Double = 2.0,
+        maxPenalty: TimeInterval = 300
+    ) {
+        let clampedFloor = max(0, minimumDelay)
+        self.floorDelay = clampedFloor
+        self.minimumDelay = clampedFloor
         self.degradedMultiplier = degradedMultiplier
+        self.maxPenalty = max(0, maxPenalty)
     }
     
     public func updateStatus(_ status: AO3OperationalStatus) {
         self.currentStatus = status
+    }
+    
+    /// Raises the minimum delay between requests without ever lowering it below the initial floor.
+    public func raiseMinimumDelay(to seconds: TimeInterval) {
+        guard seconds.isFinite else { return }
+        self.minimumDelay = max(self.minimumDelay, self.floorDelay, seconds)
     }
     
     private var effectiveDelay: TimeInterval {
@@ -36,43 +52,48 @@ public actor AO3RateLimiter {
     
     /// Suspends the current task if a server penalty is active,
     /// or if the effective delay hasn't passed since the last request.
+    /// Claims a slot only when ready to run, avoiding slot leaks on cancellation
+    /// and staggering queued waiters after a global penalty expires.
     public func waitIfNeeded() async throws {
-        try Task.checkCancellation()
-        
-        let now = Date()
-        
-        let earliestAvailable = max(
-            now,
-            penaltyUntil,
-            lastScheduledTime.addingTimeInterval(effectiveDelay)
-        )
-        lastScheduledTime = earliestAvailable
-        
-        var targetTime = earliestAvailable
         while true {
-            let currentNow = Date()
-            let effectiveTarget = max(targetTime, penaltyUntil)
-            let remainingDelay = effectiveTarget.timeIntervalSince(currentNow)
+            try Task.checkCancellation()
             
-            guard remainingDelay > 0 else { break }
+            let now = clock.now
+            var nextAllowed = now
             
-            try await Task.sleep(for: .seconds(remainingDelay))
-            targetTime = effectiveTarget
+            if let penaltyUntil, penaltyUntil > nextAllowed {
+                nextAllowed = penaltyUntil
+            }
+            if let lastScheduledTime {
+                let spacedSlot = lastScheduledTime.advanced(by: .seconds(effectiveDelay))
+                if spacedSlot > nextAllowed {
+                    nextAllowed = spacedSlot
+                }
+            }
+            
+            if nextAllowed <= now {
+                lastScheduledTime = now
+                return
+            }
+            
+            try await clock.sleep(until: nextAllowed)
         }
     }
     
-    /// Extends the global network suspension until the specified duration passes.
-    /// This is triggered when intercepting a 429 Retry-After header.
+    /// Extends the global network suspension until the specified duration passes (capped at `maxPenalty`).
+    /// This is triggered when intercepting a 429/503 Retry-After header.
     public func imposePenalty(seconds: TimeInterval) {
         guard seconds.isFinite, seconds > 0 else { return }
         
-        let newPenaltyTime = Date().addingTimeInterval(seconds)
+        let clampedSeconds = min(seconds, maxPenalty)
+        let newPenaltyTime = clock.now.advanced(by: .seconds(clampedSeconds))
         
-        if newPenaltyTime > penaltyUntil {
+        if let existing = penaltyUntil {
+            if newPenaltyTime > existing {
+                penaltyUntil = newPenaltyTime
+            }
+        } else {
             penaltyUntil = newPenaltyTime
-        }
-        if newPenaltyTime > lastScheduledTime {
-            lastScheduledTime = newPenaltyTime
         }
     }
 }
