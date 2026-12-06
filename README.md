@@ -1,4 +1,4 @@
-#   AO3Kit
+# AO3Kit
 
 [![release](https://img.shields.io/github/v/release/ata-tr53/AO3Kit)](https://github.com/ata-tr53/AO3Kit/releases)
 [![license](https://img.shields.io/github/license/ata-tr53/AO3Kit)](LICENSE)
@@ -8,17 +8,16 @@
 [![CI (Linux)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-linux.yml/badge.svg)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-linux.yml)
 [![CI (Android)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-android.yml/badge.svg)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-android.yml)
 
-
-A modern, Swift 6 native client library for [Archive of Our Own (AO3)](https://archiveofourown.org), built with strict concurrency (`ApproachableConcurrency`), structured caching, proactive rate limiting (with status-based slowdown and `Retry-After` backoff), and full route coverage.
+A modern, Swift 6 native client library for [Archive of Our Own (AO3)](https://archiveofourown.org), built with strict concurrency (`ApproachableConcurrency`), structured caching with provenance (`AO3Loaded`), lazy `AsyncSequence` pagination, proactive rate limiting (with status-based slowdown and `Retry-After` backoff), and full route coverage.
 
 > **Disclaimer:** AO3Kit is an unofficial, independent library and is not affiliated with, endorsed by, or maintained by the Organization for Transformative Works (OTW) or Archive of Our Own.
 
 ## Features
 
-* **13 Typed API Scopes** on `AO3Client` covering reading, search, discovery, community moderation, authoring CRUD, account management, site info, images, and system status.
-* **Swift 6 Concurrency:** Full `Sendable` conformance across models, drafts, parsers, and API scopes with `async`/`await` throughout.
-* **Resilient Networking:** Automatic CSRF token management, `429 Too Many Requests` `Retry-After` backoff, exponential retry for `GET` requests, in-flight request deduplication, and optional request culling during OTW outages.
-* **Multi-Layer Caching:** Configurable memory/disk `AO3Cache` for responses and `AO3ImageStore` for avatars, icons, and embedded art.
+* **13 Typed API Scopes** on `AO3Client` covering reading, search, discovery, community moderation, authoring CRUD, account management, site info, images, and system status—with unified parameter labels and full DocC documentation.
+* **Swift 6 Concurrency:** Full `Sendable` conformance across models, drafts, parsers, and API scopes with `async`/`await`, lazy `AO3PageSequence` streaming, and last-waiter task cancellation.
+* **Resilient Networking:** Automatic CSRF token management, `429`/`503` `Retry-After` backoff with configurable `maxAutomaticRetryAfter` fast-fail, exponential retry for `GET` requests, in-flight request deduplication, typed HTTP errors (`AO3ClientError`), and optional request culling during OTW outages.
+* **Multi-Layer Caching & Provenance:** Schema-versioned memory/disk `AO3Cache` with `AO3Loaded<Value>` (`source`, `cachedAt`, `isFromCache`) and `AO3ImageStore` with optional AO3 host restriction (`restrictImagesToAO3Hosts`).
 * **URL Dissection & Routing:** `AO3Client.dissect(url:)` recognizes all AO3 mirror domains and maps AO3 web URLs into strongly typed `AO3Endpoint` values.
 
 ## Requirements
@@ -32,11 +31,11 @@ Add `AO3Kit` to your `Package.swift` dependencies (pin to minor versions during 
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.2.0"))
+    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.3.0"))
 ]
 ```
 
-Then add "AO3Kit" to your target's dependencies:
+Then add `"AO3Kit"` to your target's dependencies:
 
 ```swift
 .target(
@@ -55,17 +54,20 @@ import AO3Kit
 let client = AO3Client()
 ```
 
-For production apps, you can pass a custom `URLSession` (for tighter request timeouts or an isolated/ephemeral `HTTPCookieStorage` so session cookies aren't shared with `URLSession.shared`). `bypassAdultBlock` defaults to `true`; apps that present their own age or adult-content consent prompt should pass `bypassAdultBlock: false` until the user opts in.
+For production apps, you can pass a custom `URLSession` (for tighter request timeouts or an isolated/ephemeral `HTTPCookieStorage` so session cookies aren't shared with `URLSession.shared`), adjust `maxAutomaticRetryAfter` (defaults to `30` seconds before failing fast with `.rateLimited(retryAfter:)`), or enable `restrictImagesToAO3Hosts: true` to block non-AO3 image hosts. `bypassAdultBlock` defaults to `true`; apps that present their own age or adult-content consent prompt should pass `bypassAdultBlock: false` until the user opts in.
 
 ### Fetch a Work and Its Chapters
 
+Cached read endpoints return `AO3Loaded<Value>`, exposing both `.value` and `.source` (`.network` or `.cache(cachedAt:isStale:)`):
+
 ```swift
-let fic = try await client.works.metadata(for: 12345678)
-let chapters = try await client.works.allChapters(for: fic)
+let loadedFic = try await client.works.metadata(for: 12345678)
+let fic = loadedFic.value
+let chapters = try await client.works.allChapters(for: fic).value
 let epub = try await client.works.download(fic, format: .epub)
 ```
 
-### Search & Filter Works
+### Search, Filter & Paginate Works
 
 ```swift
 var filter = AO3WorkSearchFilter(
@@ -77,11 +79,20 @@ filter.complete = true
 filter.excludedRatings = [.explicit]
 filter.excludedTags = ["Major Character Death"]
 
-// Global search
-let searchPage = try await client.search.worksPage(filter: filter, page: 1)
+// Single page
+let searchPage = try await client.search.worksPage(filter: filter, page: 1).value
 
-// Or apply the same filter to a tag, user, pseud, or collection listing
-let tagPage = try await client.works.page(from: .tag(name: "Fluff", filter: filter))
+// Bulk fetch with an explicit page limit (.pages(n) or .unlimited)
+let topWorks = try await client.works.all(
+    from: .tag(name: "Fluff", filter: filter),
+    maxPages: .pages(3)
+).value
+
+// Or stream pages lazily with AsyncSequence (stops immediately on break or cancellation)
+for try await page in client.works.pages(from: .tag(name: "Fluff", filter: filter)) {
+    print("Page \(page.value.currentPage)/\(page.value.totalPages): \(page.value.items.count) works")
+    if page.value.currentPage >= 3 { break }
+}
 ```
 
 ### Authenticate & Interact
@@ -89,14 +100,21 @@ let tagPage = try await client.works.page(from: .tag(name: "Fluff", filter: filt
 ```swift
 try await client.account.login(username: username, password: password)
 
-// Leave kudos, bookmark, or comment
-try await client.works.leaveKudos(for: fic)
-try await client.bookmarks.create(for: fic, draft: AO3BookmarkDraft(notes: "Loved this!", isRec: true))
-try await client.works.postComment(on: fic, content: "Great chapter!", pseudName: pseudName)
+// Leave kudos (.left or .alreadyLeft), bookmark, or comment
+let kudosResult = try await client.works.leaveKudos(for: fic)
+let bookmarkID = try await client.bookmarks.create(
+    for: fic,
+    draft: AO3BookmarkDraft(notes: "Loved this!", isRec: true)
+)
+let commentID = try await client.works.postComment(
+    on: fic,
+    content: "Great chapter!",
+    pseudName: pseudName
+)
 
 // Fetch reading history & inbox
-let markedForLater = try await client.account.historyPage(showMarkedForLater: true)
-let inbox = try await client.account.inboxPage()
+let markedForLater = try await client.account.historyPage(showMarkedForLater: true).value
+let inbox = try await client.account.inboxPage().value
 ```
 
 ### Dissect AO3 URLs & Monitor Status
@@ -114,19 +132,19 @@ let status = try await client.status.currentStatus()
 
 | Scope | Description |
 | --- | --- |
-|  client.works| Work metadata, chapters, full works, downloads, kudos, comments (including guest & unreviewed moderation), hit counts, external works, and Work/Chapter CRUD (post, edit, edit tags, post draft, delete, import, orphan, reorder). |
-| client.bookmarks | Paginated bookmarks (user, pseud, collection, tag, series, external work, global recent, filtered), work bookmark previews, single bookmark fetch, CRUD, and adding bookmarks to collections. |
-| client.users | Public user profiles, pseuds, user & pseud series, and user collections. |
-| client.collections | Collection profiles, subcollections, browsing, open challenges, fandoms, tags, people/participants, prompts/requests, and join/leave. |
-| client.series | Series metadata, edit, delete, work reordering, and co-creatorship removal. |
-| client.search | Works, bookmarks, tags, and people search plus all 21 AO3 autocomplete endpoints. |
-| client.tags | Canonical tag details (parents, synonyms, metatags, subtags, children) and Tag Atom feeds. |
-| client.browse | Top-level media categories, fandom directories, unassigned fandoms, and supported languages. |
-| client.news | AO3 Admin Posts (news and announcements). |
-| client.account | Auth/session, inbox, history/marked-for-later, subscriptions, muted/blocked users, favorite tags, site/work skins (list, details/CSS, preview, set/unset, CRUD), preferences, profile & pseuds CRUD, drafts, collected works, related works, co-creator requests, gift accept/refuse, collection item invites, challenge dashboard (signups, assignments, claims, tag sets, nominations), credentials/password reset, and invitations. |
-| client.site | FAQ categories & pages, known issues, static pages (ToS, Privacy, About, etc.), abuse reports, and support requests. |
-| client.images | Fetching and memory/disk caching for avatars, icons, and embedded images. |
-| client.status | OTW/AO3 operational status, uptime history, and recent incidents from [otwstatus.org](https://www.otwstatus.org). |
+| `client.works` | Work metadata, chapters, full works, downloads, kudos, comments (including guest & unreviewed moderation), hit counts, external works, and Work/Chapter CRUD (post, edit, edit tags, post draft, delete, import, orphan, reorder). |
+| `client.bookmarks` | Paginated & streamed bookmarks (user, pseud, collection, tag, series, external work, global recent, filtered), work bookmark previews, single bookmark fetch, CRUD, and adding bookmarks to collections. |
+| `client.users` | Public user profiles, pseuds, user & pseud series, and user collections. |
+| `client.collections` | Collection profiles, subcollections, browsing, open challenges, fandoms, tags, people/participants, prompts/requests, and join/leave. |
+| `client.series` | Series metadata, edit, delete, work reordering, and co-creatorship removal. |
+| `client.search` | Works, bookmarks, tags, and people search (single-page, bulk, and `AsyncSequence`) plus all 21 AO3 autocomplete endpoints. |
+| `client.tags` | Canonical tag details (parents, synonyms, metatags, subtags, children) and Tag Atom feeds. |
+| `client.browse` | Top-level media categories, fandom directories, unassigned fandoms, and supported languages. |
+| `client.news` | AO3 Admin Posts (news and announcements). |
+| `client.account` | Auth/session, inbox, history/marked-for-later, subscriptions, muted/blocked users, favorite tags, site/work skins (list, details/CSS, preview, set/unset, CRUD), preferences, profile & pseuds CRUD, drafts, collected works, related works, co-creator requests, gift accept/refuse, collection item invites, challenge dashboard (signups, assignments, claims, tag sets, nominations), credentials/password reset, and invitations. |
+| `client.site` | FAQ categories & pages, known issues, static pages (ToS, Privacy, About, etc.), abuse reports, and support requests. |
+| `client.images` | Fetching and memory/disk caching for avatars, icons, and embedded images. |
+| `client.status` | OTW/AO3 operational status, uptime history, and recent incidents from [otwstatus.org](https://www.otwstatus.org). |
 
 ## License
 

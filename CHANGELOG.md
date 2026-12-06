@@ -5,7 +5,7 @@ All notable changes to `AO3Kit` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-06
 
 ### Added
 - **Typed HTTP Errors:** Added `.httpStatus(Int)`, `.notFound`, `.forbidden`, and `.rateLimited(retryAfter:)` to `AO3ClientError` (conforming to `Equatable` and `Sendable`), replacing `URLError` status-code smuggling.
