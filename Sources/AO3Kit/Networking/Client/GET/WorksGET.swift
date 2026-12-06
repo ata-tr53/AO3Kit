@@ -14,7 +14,7 @@ internal extension AO3Client {
     func fetchFicMetadata(
         for id: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3FicMetadata {
+    ) async throws -> AO3Loaded<AO3FicMetadata> {
         let mainEndpoint: AO3Endpoint = .work(id: id, route: .main)
         let navEndpoint: AO3Endpoint = .work(id: id, route: .navigate)
         
@@ -45,7 +45,7 @@ internal extension AO3Client {
     func fetchCommentThread(
         for commentID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3ChapterCommentThread {
+    ) async throws -> AO3Loaded<AO3ChapterCommentThread> {
         return try await fetchCachedItem(
             endpoint: .commentThread(id: commentID),
             fallbackStrategy: fallbackStrategy
@@ -65,7 +65,7 @@ internal extension AO3Client {
     func fetchFicChaptersList(
         for id: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3ChapterLink] {
+    ) async throws -> AO3Loaded<[AO3ChapterLink]> {
         return try await fetchCachedItem(
             endpoint: .work(id: id, route: .navigate),
             fallbackStrategy: fallbackStrategy
@@ -81,7 +81,7 @@ internal extension AO3Client {
     func fetchAllChapters(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3Chapter] {
+    ) async throws -> AO3Loaded<[AO3Chapter]> {
         return try await fetchCachedItem(
             endpoint: .work(id: workID, route: .fullWork),
             fallbackStrategy: fallbackStrategy
@@ -93,18 +93,36 @@ internal extension AO3Client {
     func fetchChapterContent(
         for links: [AO3ChapterLink],
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3Chapter] {
+    ) async throws -> AO3Loaded<[AO3Chapter]> {
         var chapters: [AO3Chapter] = []
+        var earliestCacheDate: Date? = nil
+        var anyStale = false
+        var anyFromCache = false
+        
         for link in links {
-            chapters.append(try await fetchChapterContent(for: link, fallbackStrategy: fallbackStrategy))
+            let loaded = try await fetchChapterContent(for: link, fallbackStrategy: fallbackStrategy)
+            chapters.append(loaded.value)
+            if case .cache(let cachedAt, let isStale) = loaded.source {
+                anyFromCache = true
+                if isStale { anyStale = true }
+                if let existing = earliestCacheDate {
+                    earliestCacheDate = min(existing, cachedAt)
+                } else {
+                    earliestCacheDate = cachedAt
+                }
+            }
         }
-        return chapters
+        
+        let combinedSource: AO3DataSource = anyFromCache
+            ? .cache(cachedAt: earliestCacheDate ?? Date(), isStale: anyStale)
+            : .network
+        return AO3Loaded(value: chapters, source: combinedSource)
     }
     
     func fetchChapterContent(
         for chapterLink: AO3ChapterLink,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Chapter {
+    ) async throws -> AO3Loaded<AO3Chapter> {
         return try await fetchCachedItem(
             endpoint: .chapter(id: chapterLink.id, route: .main),
             fallbackStrategy: fallbackStrategy
@@ -121,7 +139,7 @@ internal extension AO3Client {
         for workID: Int,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3BookmarkPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3BookmarkPreview>> {
         return try await self.fetchPaginated(
             endpoint: .work(id: workID, route: .bookmarks),
             page: page,
@@ -135,7 +153,7 @@ internal extension AO3Client {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3BookmarkPreview] {
+    ) async throws -> AO3Loaded<[AO3BookmarkPreview]> {
         return try await self.fetchAllItems(
             endpoint: .work(id: workID, route: .bookmarks),
             maxPages: maxPages,
@@ -152,7 +170,7 @@ internal extension AO3Client {
     func fetchWorkKudos(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3WorkKudos {
+    ) async throws -> AO3Loaded<AO3WorkKudos> {
         try await fetchCachedItem(
             endpoint: .work(id: workID, route: .kudos),
             fallbackStrategy: fallbackStrategy

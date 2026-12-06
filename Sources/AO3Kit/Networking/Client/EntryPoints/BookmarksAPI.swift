@@ -13,7 +13,7 @@ public struct AO3BookmarksAPI: Sendable {
         from source: AO3BookmarkSource,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3FicBookmark> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3FicBookmark>> {
         try await client.fetchPaginated(
             url: source.url(bypassAdultBlock: client.bypassAdultBlock),
             page: page,
@@ -28,7 +28,7 @@ public struct AO3BookmarksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3FicBookmark] {
+    ) async throws -> AO3Loaded<[AO3FicBookmark]> {
         try await client.fetchAllItems(
             url: source.url(bypassAdultBlock: client.bypassAdultBlock),
             maxPages: maxPages,
@@ -45,7 +45,7 @@ public struct AO3BookmarksAPI: Sendable {
         forWorkID workID: Int,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3BookmarkPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3BookmarkPreview>> {
         try await client.fetchWorkBookmarksPage(for: workID, page: page, fallbackStrategy: fallbackStrategy)
     }
     
@@ -54,7 +54,7 @@ public struct AO3BookmarksAPI: Sendable {
         for work: Fic,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3BookmarkPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3BookmarkPreview>> {
         try await client.fetchWorkBookmarksPage(for: work.id, page: page, fallbackStrategy: fallbackStrategy)
     }
     
@@ -64,7 +64,7 @@ public struct AO3BookmarksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3BookmarkPreview] {
+    ) async throws -> AO3Loaded<[AO3BookmarkPreview]> {
         try await client.fetchAllWorkBookmarks(
             for: workID,
             maxPages: maxPages,
@@ -79,7 +79,7 @@ public struct AO3BookmarksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3BookmarkPreview] {
+    ) async throws -> AO3Loaded<[AO3BookmarkPreview]> {
         try await client.fetchAllWorkBookmarks(
             for: work.id,
             maxPages: maxPages,
@@ -94,7 +94,7 @@ public struct AO3BookmarksAPI: Sendable {
     public func bookmark(
         id: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3FicBookmark {
+    ) async throws -> AO3Loaded<AO3FicBookmark> {
         try await client.fetchBookmark(id: id, fallbackStrategy: fallbackStrategy)
     }
 

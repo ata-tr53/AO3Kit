@@ -9,7 +9,7 @@
 public struct AO3NewsAPI: Sendable {
     internal let client: AO3Client
     
-    public func post(for id: Int, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3AdminPost {
+    public func post(for id: Int, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AdminPost> {
         return try await client.fetchCachedItem(endpoint: .news(id: id), fallbackStrategy: fallbackStrategy) { html in
             try AO3Parser.parseAdminPost(html: html)
         }
@@ -17,7 +17,7 @@ public struct AO3NewsAPI: Sendable {
     
     // MARK: Pagination
     
-    public func page(page: Int = 1, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3PaginatedResult<AO3AdminPost> {
+    public func page(page: Int = 1, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3PaginatedResult<AO3AdminPost>> {
         
         return try await client.fetchPaginated(
             endpoint: .news(id: nil, route: .main),
@@ -32,7 +32,7 @@ public struct AO3NewsAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3AdminPost] {
+    ) async throws -> AO3Loaded<[AO3AdminPost]> {
         
         return try await client.fetchAllItems(
             endpoint: .news(id: nil, route: .main),

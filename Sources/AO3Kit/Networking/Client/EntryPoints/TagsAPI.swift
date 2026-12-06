@@ -16,7 +16,7 @@ public struct AO3TagsAPI: Sendable {
     public func details(
         for tagName: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3TagDetails {
+    ) async throws -> AO3Loaded<AO3TagDetails> {
         try await client.fetchTagDetails(for: tagName, fallbackStrategy: fallbackStrategy)
     }
 
@@ -24,7 +24,7 @@ public struct AO3TagsAPI: Sendable {
     public func details<Tag: AO3TagModel>(
         for tag: Tag,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3TagDetails {
+    ) async throws -> AO3Loaded<AO3TagDetails> {
         try await client.fetchTagDetails(for: tag.tagName, fallbackStrategy: fallbackStrategy)
     }
 
@@ -34,7 +34,7 @@ public struct AO3TagsAPI: Sendable {
     public func feed(
         forTagID tagID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3TagFeed {
+    ) async throws -> AO3Loaded<AO3TagFeed> {
         try await client.fetchTagFeed(forTagID: tagID, fallbackStrategy: fallbackStrategy)
     }
 
@@ -42,7 +42,7 @@ public struct AO3TagsAPI: Sendable {
     public func feed(
         for tagName: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3TagFeed {
+    ) async throws -> AO3Loaded<AO3TagFeed> {
         try await client.fetchTagFeed(forTagName: tagName, fallbackStrategy: fallbackStrategy)
     }
 
@@ -50,7 +50,7 @@ public struct AO3TagsAPI: Sendable {
     public func feed<Tag: AO3TagModel>(
         for tag: Tag,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3TagFeed {
+    ) async throws -> AO3Loaded<AO3TagFeed> {
         try await client.fetchTagFeed(forTagName: tag.tagName, fallbackStrategy: fallbackStrategy)
     }
 }

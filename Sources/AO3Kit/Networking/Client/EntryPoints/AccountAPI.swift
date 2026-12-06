@@ -22,15 +22,15 @@ public struct AO3AccountAPI: Sendable {
         client.logout()
     }
     
-    public func userLink(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3AuthorLink {
+    public func userLink(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AuthorLink> {
         try await client.fetchCurrentUser(fallbackStrategy: fallbackStrategy)
     }
     
-    public func profile(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3AuthorMetadata {
+    public func profile(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AuthorMetadata> {
         try await client.fetchCurrentUserProfile(fallbackStrategy: fallbackStrategy)
     }
     
-    public func statistics(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3UserStatistics {
+    public func statistics(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3UserStatistics> {
         let username = try await client.resolveCurrentUsername()
         
         return try await client.fetchCachedItem(
@@ -47,7 +47,7 @@ public struct AO3AccountAPI: Sendable {
     public func inboxPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3Notification> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Notification>> {
         let username = try await client.resolveCurrentUsername()
         
         return try await client.fetchPaginated(
@@ -63,7 +63,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3Notification] {
+    ) async throws -> AO3Loaded<[AO3Notification]> {
         let username = try await client.resolveCurrentUsername()
         
         return try await client.fetchAllItems(
@@ -86,7 +86,7 @@ public struct AO3AccountAPI: Sendable {
         showMarkedForLater: Bool = false,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3HistoryFicPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3HistoryFicPreview>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchUserHistoryPage(
             for: username,
@@ -101,7 +101,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3HistoryFicPreview] {
+    ) async throws -> AO3Loaded<[AO3HistoryFicPreview]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllUserHistory(
             for: username,
@@ -125,7 +125,7 @@ public struct AO3AccountAPI: Sendable {
     public func subscriptionsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3Subscription> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Subscription>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchSubscriptionsPage(for: username, page: page, fallbackStrategy: fallbackStrategy)
     }
@@ -134,7 +134,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3Subscription] {
+    ) async throws -> AO3Loaded<[AO3Subscription]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllSubscriptions(
             for: username,
@@ -170,7 +170,7 @@ public struct AO3AccountAPI: Sendable {
         _ type: AO3ModerationListType,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3MutedBlockedLink> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3MutedBlockedLink>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: type.endpoint(for: username),
@@ -185,7 +185,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3MutedBlockedLink] {
+    ) async throws -> AO3Loaded<[AO3MutedBlockedLink]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: type.endpoint(for: username),
@@ -216,7 +216,7 @@ public struct AO3AccountAPI: Sendable {
 
     public func favoriteTags(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3FavoriteTag] {
+    ) async throws -> AO3Loaded<[AO3FavoriteTag]> {
         try await client.fetchFavoriteTags(fallbackStrategy: fallbackStrategy)
     }
 
@@ -264,7 +264,7 @@ public struct AO3AccountAPI: Sendable {
     public func publicSkinsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3Skin> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Skin>> {
         try await client.fetchPublicSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
     }
 
@@ -272,7 +272,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3Skin] {
+    ) async throws -> AO3Loaded<[AO3Skin]> {
         try await client.fetchAllPublicSkins(
             maxPages: maxPages,
             fallbackStrategy: fallbackStrategy,
@@ -283,7 +283,7 @@ public struct AO3AccountAPI: Sendable {
     public func userSkinsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3Skin> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Skin>> {
         try await client.fetchUserSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
     }
 
@@ -291,7 +291,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3Skin] {
+    ) async throws -> AO3Loaded<[AO3Skin]> {
         try await client.fetchAllUserSkins(
             maxPages: maxPages,
             fallbackStrategy: fallbackStrategy,
@@ -314,14 +314,14 @@ public struct AO3AccountAPI: Sendable {
     public func skinDetails(
         id skinID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3SkinDetails {
+    ) async throws -> AO3Loaded<AO3SkinDetails> {
         try await client.fetchSkinDetails(id: skinID, fallbackStrategy: fallbackStrategy)
     }
 
     public func skinDetails<Skin: AO3SkinModel>(
         for skin: Skin,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3SkinDetails {
+    ) async throws -> AO3Loaded<AO3SkinDetails> {
         try await client.fetchSkinDetails(id: skin.id, fallbackStrategy: fallbackStrategy)
     }
 
@@ -358,7 +358,7 @@ public struct AO3AccountAPI: Sendable {
 
     public func preferences(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3UserPreferences {
+    ) async throws -> AO3Loaded<AO3UserPreferences> {
         try await client.fetchUserPreferences(fallbackStrategy: fallbackStrategy)
     }
 
@@ -371,7 +371,7 @@ public struct AO3AccountAPI: Sendable {
     public func draftsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3FicPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3FicPreview>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: .user(username: username, route: .worksSub(.drafts)),
@@ -385,7 +385,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3FicPreview] {
+    ) async throws -> AO3Loaded<[AO3FicPreview]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: .user(username: username, route: .worksSub(.drafts)),
@@ -399,7 +399,7 @@ public struct AO3AccountAPI: Sendable {
     public func collectedWorksPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3FicPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3FicPreview>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: .user(username: username, route: .worksSub(.collected)),
@@ -413,7 +413,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3FicPreview] {
+    ) async throws -> AO3Loaded<[AO3FicPreview]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: .user(username: username, route: .worksSub(.collected)),
@@ -427,7 +427,7 @@ public struct AO3AccountAPI: Sendable {
     public func collectionsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3CollectionPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3CollectionPreview>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: .user(username: username, route: .collections),
@@ -441,7 +441,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3CollectionPreview] {
+    ) async throws -> AO3Loaded<[AO3CollectionPreview]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: .user(username: username, route: .collections),
@@ -454,7 +454,7 @@ public struct AO3AccountAPI: Sendable {
 
     public func relatedWorks(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3RelatedWork] {
+    ) async throws -> AO3Loaded<[AO3RelatedWork]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchRelatedWorks(for: username, fallbackStrategy: fallbackStrategy)
     }
@@ -477,7 +477,7 @@ public struct AO3AccountAPI: Sendable {
 
     public func coCreatorRequests(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3CoCreatorRequest] {
+    ) async throws -> AO3Loaded<[AO3CoCreatorRequest]> {
         try await client.fetchCoCreatorRequests(fallbackStrategy: fallbackStrategy)
     }
 
@@ -531,7 +531,7 @@ public struct AO3AccountAPI: Sendable {
     public func collectionItemsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3CollectionItem> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3CollectionItem>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: .user(username: username, route: .collectionItems(.index)),
@@ -545,7 +545,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3CollectionItem] {
+    ) async throws -> AO3Loaded<[AO3CollectionItem]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: .user(username: username, route: .collectionItems(.index)),
@@ -597,7 +597,7 @@ public struct AO3AccountAPI: Sendable {
 
     public func invitations(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3Invitation] {
+    ) async throws -> AO3Loaded<[AO3Invitation]> {
         try await client.fetchUserInvitations(fallbackStrategy: fallbackStrategy)
     }
 
@@ -614,7 +614,7 @@ public struct AO3AccountAPI: Sendable {
     public func signupsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3ChallengeSignup> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChallengeSignup>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: .user(username: username, route: .signups),
@@ -628,7 +628,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3ChallengeSignup] {
+    ) async throws -> AO3Loaded<[AO3ChallengeSignup]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: .user(username: username, route: .signups),
@@ -642,7 +642,7 @@ public struct AO3AccountAPI: Sendable {
     public func assignmentsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3ChallengeAssignment> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChallengeAssignment>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: .user(username: username, route: .assignments),
@@ -656,7 +656,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3ChallengeAssignment] {
+    ) async throws -> AO3Loaded<[AO3ChallengeAssignment]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: .user(username: username, route: .assignments),
@@ -670,7 +670,7 @@ public struct AO3AccountAPI: Sendable {
     public func claimsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3ChallengeClaim> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChallengeClaim>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: .user(username: username, route: .claims),
@@ -684,7 +684,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3ChallengeClaim] {
+    ) async throws -> AO3Loaded<[AO3ChallengeClaim]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: .user(username: username, route: .claims),
@@ -698,7 +698,7 @@ public struct AO3AccountAPI: Sendable {
     public func tagSetsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3TagSetPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3TagSetPreview>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: .user(username: username, route: .tagSets),
@@ -712,7 +712,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3TagSetPreview] {
+    ) async throws -> AO3Loaded<[AO3TagSetPreview]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: .user(username: username, route: .tagSets),
@@ -726,7 +726,7 @@ public struct AO3AccountAPI: Sendable {
     public func nominationsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3TagSetNomination> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3TagSetNomination>> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchPaginated(
             endpoint: .user(username: username, route: .nominations),
@@ -740,7 +740,7 @@ public struct AO3AccountAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3TagSetNomination] {
+    ) async throws -> AO3Loaded<[AO3TagSetNomination]> {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllItems(
             endpoint: .user(username: username, route: .nominations),

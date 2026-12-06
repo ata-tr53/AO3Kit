@@ -15,7 +15,7 @@ internal extension AO3Client {
     func fetchDownloadLinks(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3DownloadLink] {
+    ) async throws -> AO3Loaded<[AO3DownloadLink]> {
         return try await fetchCachedItem(
             endpoint: .work(id: workID, route: .main),
             manualKey: "download_links",
@@ -58,7 +58,7 @@ internal extension AO3Client {
         format: AO3DownloadFormat,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3WorkDownload {
-        let links = try await fetchDownloadLinks(for: workID, fallbackStrategy: fallbackStrategy)
+        let links = try await fetchDownloadLinks(for: workID, fallbackStrategy: fallbackStrategy).value
         guard let match = links.first(where: { $0.format == format }) else {
             throw AO3ClientError.noDataFound
         }

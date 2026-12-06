@@ -14,7 +14,7 @@ internal extension AO3Client {
     func fetchUserProfile(
         for username: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3AuthorMetadata {
+    ) async throws -> AO3Loaded<AO3AuthorMetadata> {
         return try await fetchCachedItem(
             endpoint: .user(username: username, route: .profile),
             fallbackStrategy: fallbackStrategy
@@ -26,7 +26,7 @@ internal extension AO3Client {
     func fetchUserProfile(
         for link: AO3AuthorLink,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3AuthorMetadata {
+    ) async throws -> AO3Loaded<AO3AuthorMetadata> {
         return try await self.fetchUserProfile(for: link.id, fallbackStrategy: fallbackStrategy)
     }
     
@@ -39,7 +39,7 @@ internal extension AO3Client {
         showMarkedForLater: Bool = false,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3HistoryFicPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3HistoryFicPreview>> {
         return try await self.fetchPaginated(
             endpoint: .user(username: username, route: .history(showToRead: showMarkedForLater)),
             page: page,
@@ -54,7 +54,7 @@ internal extension AO3Client {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3HistoryFicPreview] {
+    ) async throws -> AO3Loaded<[AO3HistoryFicPreview]> {
         return try await self.fetchAllItems(
             endpoint: .user(username: username, route: .history(showToRead: showMarkedForLater)),
             maxPages: maxPages,
@@ -72,7 +72,7 @@ internal extension AO3Client {
         for username: String,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3SeriesPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3SeriesPreview>> {
         return try await self.fetchPaginated(
             endpoint: .user(username: username, route: .series),
             page: page,
@@ -86,7 +86,7 @@ internal extension AO3Client {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3SeriesPreview] {
+    ) async throws -> AO3Loaded<[AO3SeriesPreview]> {
         return try await self.fetchAllItems(
             endpoint: .user(username: username, route: .series),
             maxPages: maxPages,
@@ -103,7 +103,7 @@ internal extension AO3Client {
     func fetchUserPseuds(
         for username: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3AuthorPseudLink] {
+    ) async throws -> AO3Loaded<[AO3AuthorPseudLink]> {
         return try await fetchCachedItem(
             endpoint: .user(username: username, route: .allPseuds),
             fallbackStrategy: fallbackStrategy

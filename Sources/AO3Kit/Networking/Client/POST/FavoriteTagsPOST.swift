@@ -11,7 +11,7 @@ internal extension AO3Client {
 
     func fetchFavoriteTags(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3FavoriteTag] {
+    ) async throws -> AO3Loaded<[AO3FavoriteTag]> {
         let username = try await resolveCurrentUsername()
 
         return try await fetchCachedItem(

@@ -9,13 +9,13 @@
 public struct AO3SeriesAPI: Sendable {
     internal let client: AO3Client
     
-    public func metadata(for id: Int, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Series {
+    public func metadata(for id: Int, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3Series> {
         return try await client.fetchCachedItem(endpoint: .series(id: id, route: .main), fallbackStrategy: fallbackStrategy) { html in
             try AO3Parser.parseSeries(html: html, seriesID: id)
         }
     }
     
-    public func metadata<Series: AO3SeriesModel>(for series: Series, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Series {
+    public func metadata<Series: AO3SeriesModel>(for series: Series, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3Series> {
         try await self.metadata(for: series.id, fallbackStrategy: fallbackStrategy)
     }
 

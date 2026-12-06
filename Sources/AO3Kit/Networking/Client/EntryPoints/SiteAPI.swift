@@ -14,7 +14,7 @@ public struct AO3SiteAPI: Sendable {
 
     public func faqCategories(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3FAQCategory] {
+    ) async throws -> AO3Loaded<[AO3FAQCategory]> {
         try await client.fetchCachedItem(
             endpoint: .faq(.index),
             fallbackStrategy: fallbackStrategy
@@ -26,7 +26,7 @@ public struct AO3SiteAPI: Sendable {
     public func faqPage(
         id: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3FAQPage {
+    ) async throws -> AO3Loaded<AO3FAQPage> {
         try await client.fetchCachedItem(
             endpoint: .faq(.show(id: id)),
             fallbackStrategy: fallbackStrategy
@@ -38,7 +38,7 @@ public struct AO3SiteAPI: Sendable {
     public func faqPage(
         for category: AO3FAQCategory,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3FAQPage {
+    ) async throws -> AO3Loaded<AO3FAQPage> {
         try await faqPage(id: category.id, fallbackStrategy: fallbackStrategy)
     }
 
@@ -46,7 +46,7 @@ public struct AO3SiteAPI: Sendable {
 
     public func knownIssues(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3KnownIssue] {
+    ) async throws -> AO3Loaded<[AO3KnownIssue]> {
         try await client.fetchCachedItem(
             endpoint: .knownIssue(.index),
             fallbackStrategy: fallbackStrategy
@@ -58,7 +58,7 @@ public struct AO3SiteAPI: Sendable {
     public func staticPage(
         _ page: AO3StaticPage,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3StaticPageContent {
+    ) async throws -> AO3Loaded<AO3StaticPageContent> {
         try await client.fetchCachedItem(
             endpoint: .staticPage(page),
             fallbackStrategy: fallbackStrategy

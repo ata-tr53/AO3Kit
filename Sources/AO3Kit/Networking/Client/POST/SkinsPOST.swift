@@ -12,7 +12,7 @@ internal extension AO3Client {
     func fetchPublicSkinsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3Skin> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Skin>> {
         try await fetchPaginated(
             endpoint: .skin(.index),
             page: page,
@@ -25,7 +25,7 @@ internal extension AO3Client {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3Skin] {
+    ) async throws -> AO3Loaded<[AO3Skin]> {
         try await fetchAllItems(
             endpoint: .skin(.index),
             maxPages: maxPages,
@@ -38,7 +38,7 @@ internal extension AO3Client {
     func fetchUserSkinsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3Skin> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Skin>> {
         let username = try await resolveCurrentUsername()
         return try await fetchPaginated(
             endpoint: .user(username: username, route: .skins),
@@ -52,7 +52,7 @@ internal extension AO3Client {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3Skin] {
+    ) async throws -> AO3Loaded<[AO3Skin]> {
         let username = try await resolveCurrentUsername()
         return try await fetchAllItems(
             endpoint: .user(username: username, route: .skins),
@@ -118,7 +118,7 @@ internal extension AO3Client {
     func fetchSkinDetails(
         id skinID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3SkinDetails {
+    ) async throws -> AO3Loaded<AO3SkinDetails> {
         try await fetchCachedItem(
             endpoint: .skin(.show(id: skinID)),
             fallbackStrategy: fallbackStrategy

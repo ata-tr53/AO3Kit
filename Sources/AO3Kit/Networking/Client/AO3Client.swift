@@ -136,7 +136,7 @@ public final class AO3Client: Sendable {
         guard isLoggedIn else {
             throw AO3ClientError.requiresRegistration
         }
-        let user = try await fetchCurrentUser(fallbackStrategy: .useCache)
+        let user = try await fetchCurrentUser(fallbackStrategy: .useCache).value
         self.cachedUsername = user.id
         return user.id
     }
@@ -242,7 +242,7 @@ public final class AO3Client: Sendable {
         page: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) throws -> [T]
-    ) async throws -> AO3PaginatedResult<T> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<T>> {
         guard let validURL = url else { throw AO3ClientError.invalidURL }
         let dissected = AO3Client.dissect(url: validURL)
         let cacheID: AO3CacheID? = (dissected != .unknown) ? AO3CacheID(endpoint: dissected) : nil
@@ -269,7 +269,7 @@ public final class AO3Client: Sendable {
         page: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) throws -> [T]
-    ) async throws -> AO3PaginatedResult<T> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<T>> {
         guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidEndpoint
         }
@@ -290,17 +290,21 @@ public final class AO3Client: Sendable {
         page: Int,
         fallbackStrategy: AO3CacheFallbackStrategy,
         parser: @Sendable @escaping (String) throws -> [T]
-    ) async throws -> AO3PaginatedResult<T> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<T>> {
         let taskKey = cacheID.map { "\($0.id)-\(manualKey)" } ?? manualKey
-        var staleFallbackData: AO3PaginatedResult<T>? = nil
+        var staleFallbackData: (data: AO3PaginatedResult<T>, cachedAt: Date)? = nil
 
         if fallbackStrategy != .bypassCache,
            let response: AO3CacheResponse<AO3PaginatedResult<T>> = try? await cache.get(for: cacheID, manualKey: manualKey) {
             if let data = response.data {
-                if response.state == .upToDate || fallbackStrategy == .prioritiseCache {
-                    return data
+                let cachedAt = response.cachedAt ?? Date()
+                if response.state == .upToDate {
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: false))
                 }
-                staleFallbackData = data
+                if fallbackStrategy == .prioritiseCache {
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: true))
+                }
+                staleFallbackData = (data, cachedAt)
             }
         }
 
@@ -309,13 +313,13 @@ public final class AO3Client: Sendable {
                 return try await self.fetchPage(for: validURL, page: page, parser: parser)
             }
             try? await cache.set(result, for: cacheID, manualKey: manualKey)
-            return result
+            return AO3Loaded(value: result, source: .network)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
                 throw error
             }
-            if fallbackStrategy == .useCache, let staleFallbackData, Self.isTransientError(error) {
-                return staleFallbackData
+            if fallbackStrategy == .useCache, let stale = staleFallbackData, Self.isTransientError(error) {
+                return AO3Loaded(value: stale.data, source: .cache(cachedAt: stale.cachedAt, isStale: true))
             }
             throw error
         }
@@ -328,7 +332,7 @@ public final class AO3Client: Sendable {
         progressHandler: (@Sendable (Int, Int) -> Void)?,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) throws -> [T]
-    ) async throws -> [T] {
+    ) async throws -> AO3Loaded<[T]> {
         guard maxPages.pageCount == nil || ((maxPages.pageCount ?? 1) > 0) else {
             throw AO3ClientError.invalidEndpoint
         }
@@ -363,7 +367,7 @@ public final class AO3Client: Sendable {
         progressHandler: (@Sendable (Int, Int) -> Void)?,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) throws -> [T]
-    ) async throws -> [T] {
+    ) async throws -> AO3Loaded<[T]> {
         guard maxPages.pageCount == nil || ((maxPages.pageCount ?? 1) > 0) else {
             throw AO3ClientError.invalidEndpoint
         }
@@ -391,18 +395,23 @@ public final class AO3Client: Sendable {
         progressHandler: (@Sendable (Int, Int) -> Void)?,
         fallbackStrategy: AO3CacheFallbackStrategy,
         parser: @Sendable @escaping (String) throws -> [T]
-    ) async throws -> [T] {
+    ) async throws -> AO3Loaded<[T]> {
         let taskKey = cacheID.map { "\($0.id)-\(manualKey)" } ?? manualKey
-        var staleFallbackData: [T]? = nil
+        var staleFallbackData: (data: [T], cachedAt: Date)? = nil
 
         if fallbackStrategy != .bypassCache,
            let response: AO3CacheResponse<[T]> = try? await cache.get(for: cacheID, manualKey: manualKey) {
             if let data = response.data {
-                if response.state == .upToDate || fallbackStrategy == .prioritiseCache {
+                let cachedAt = response.cachedAt ?? Date()
+                if response.state == .upToDate {
                     progressHandler?(1, 1)
-                    return data
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: false))
                 }
-                staleFallbackData = data
+                if fallbackStrategy == .prioritiseCache {
+                    progressHandler?(1, 1)
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: true))
+                }
+                staleFallbackData = (data, cachedAt)
             }
         }
 
@@ -411,14 +420,14 @@ public final class AO3Client: Sendable {
                 return try await self.fetchAll(for: validURL, maxPages: maxPages, progressHandler: progressHandler, parser: parser)
             }
             try? await cache.set(result, for: cacheID, manualKey: manualKey)
-            return result
+            return AO3Loaded(value: result, source: .network)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
                 throw error
             }
-            if fallbackStrategy == .useCache, let staleFallbackData, Self.isTransientError(error) {
+            if fallbackStrategy == .useCache, let stale = staleFallbackData, Self.isTransientError(error) {
                 progressHandler?(1, 1)
-                return staleFallbackData
+                return AO3Loaded(value: stale.data, source: .cache(cachedAt: stale.cachedAt, isStale: true))
             }
             throw error
         }
@@ -508,7 +517,7 @@ public final class AO3Client: Sendable {
         headers: [String: String]? = nil,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) async throws -> T
-    ) async throws -> T {
+    ) async throws -> AO3Loaded<T> {
         guard let validURL = url else { throw AO3ClientError.invalidURL }
         let dissected = AO3Client.dissect(url: validURL)
         let cacheID: AO3CacheID? = (dissected != .unknown) ? AO3CacheID(endpoint: dissected) : nil
@@ -530,7 +539,7 @@ public final class AO3Client: Sendable {
         headers: [String: String]? = nil,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) async throws -> T
-    ) async throws -> T {
+    ) async throws -> AO3Loaded<T> {
         guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidURL
         }
@@ -551,7 +560,7 @@ public final class AO3Client: Sendable {
         headers: [String: String]?,
         fallbackStrategy: AO3CacheFallbackStrategy,
         parser: @Sendable @escaping (String) async throws -> T
-    ) async throws -> T {
+    ) async throws -> AO3Loaded<T> {
         let taskKey: String
         switch (cacheID, manualKey) {
         case (let id?, let manual?) where !manual.isEmpty:
@@ -564,15 +573,19 @@ public final class AO3Client: Sendable {
             taskKey = validURL.absoluteString
         }
 
-        var staleFallbackData: T? = nil
+        var staleFallbackData: (data: T, cachedAt: Date)? = nil
 
         if fallbackStrategy != .bypassCache,
            let response: AO3CacheResponse<T> = try? await cache.get(for: cacheID, manualKey: manualKey) {
             if let data = response.data {
-                if response.state == .upToDate || fallbackStrategy == .prioritiseCache {
-                    return data
+                let cachedAt = response.cachedAt ?? Date()
+                if response.state == .upToDate {
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: false))
                 }
-                staleFallbackData = data
+                if fallbackStrategy == .prioritiseCache {
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: true))
+                }
+                staleFallbackData = (data, cachedAt)
             }
         }
 
@@ -582,13 +595,13 @@ public final class AO3Client: Sendable {
                 return try await parser(html)
             }
             try? await cache.set(result, for: cacheID, manualKey: manualKey)
-            return result
+            return AO3Loaded(value: result, source: .network)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
                 throw error
             }
-            if fallbackStrategy == .useCache, let staleData = staleFallbackData, Self.isTransientError(error) {
-                return staleData
+            if fallbackStrategy == .useCache, let stale = staleFallbackData, Self.isTransientError(error) {
+                return AO3Loaded(value: stale.data, source: .cache(cachedAt: stale.cachedAt, isStale: true))
             }
             throw error
         }

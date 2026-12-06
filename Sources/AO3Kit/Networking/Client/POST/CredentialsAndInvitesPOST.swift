@@ -161,7 +161,7 @@ internal extension AO3Client {
 
     func fetchUserInvitations(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3Invitation] {
+    ) async throws -> AO3Loaded<[AO3Invitation]> {
         let username = try await resolveCurrentUsername()
         return try await fetchCachedItem(
             endpoint: .user(username: username, route: .invitations(.index)),

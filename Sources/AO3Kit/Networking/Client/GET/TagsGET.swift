@@ -12,7 +12,7 @@ internal extension AO3Client {
     func fetchTagDetails(
         for tagName: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3TagDetails {
+    ) async throws -> AO3Loaded<AO3TagDetails> {
         try await fetchCachedItem(
             endpoint: .tag(name: tagName, route: .main),
             fallbackStrategy: fallbackStrategy
@@ -24,7 +24,7 @@ internal extension AO3Client {
     func fetchTagFeed(
         forTagID tagID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3TagFeed {
+    ) async throws -> AO3Loaded<AO3TagFeed> {
         try await fetchCachedItem(
             endpoint: .tag(name: String(tagID), route: .feed(atom: true)),
             headers: ["Accept": "application/atom+xml, application/xml, text/xml"],
@@ -40,7 +40,7 @@ internal extension AO3Client {
     func fetchTagFeed(
         forTagName tagName: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3TagFeed {
+    ) async throws -> AO3Loaded<AO3TagFeed> {
         guard let worksURL = AO3Endpoint.tag(name: tagName, route: .works).url(bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidURL
         }
@@ -62,7 +62,7 @@ internal extension AO3Client {
 
     func fetchMediaCategories(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3MediaCategory] {
+    ) async throws -> AO3Loaded<[AO3MediaCategory]> {
         try await fetchCachedItem(
             endpoint: .media(.index),
             fallbackStrategy: fallbackStrategy
@@ -74,7 +74,7 @@ internal extension AO3Client {
     func fetchFandoms(
         inMedia mediaID: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3FandomEntry] {
+    ) async throws -> AO3Loaded<[AO3FandomEntry]> {
         try await fetchCachedItem(
             endpoint: .media(.fandoms(mediaID: mediaID, action: .index)),
             fallbackStrategy: fallbackStrategy
@@ -86,7 +86,7 @@ internal extension AO3Client {
     func fetchUnassignedFandomsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3FandomEntry> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3FandomEntry>> {
         try await fetchPaginated(
             endpoint: .fandom(.unassigned),
             page: page,
@@ -99,7 +99,7 @@ internal extension AO3Client {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3FandomEntry] {
+    ) async throws -> AO3Loaded<[AO3FandomEntry]> {
         try await fetchAllItems(
             endpoint: .fandom(.unassigned),
             maxPages: maxPages,
@@ -111,7 +111,7 @@ internal extension AO3Client {
 
     func fetchLanguages(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3Language] {
+    ) async throws -> AO3Loaded<[AO3Language]> {
         try await fetchCachedItem(
             endpoint: .language(.index),
             fallbackStrategy: fallbackStrategy

@@ -15,7 +15,7 @@ public struct AO3BrowseAPI: Sendable {
     /// Fetches all top-level AO3 media categories and their featured fandoms (`/media`).
     public func mediaCategories(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3MediaCategory] {
+    ) async throws -> AO3Loaded<[AO3MediaCategory]> {
         try await client.fetchMediaCategories(fallbackStrategy: fallbackStrategy)
     }
 
@@ -23,7 +23,7 @@ public struct AO3BrowseAPI: Sendable {
     public func fandoms(
         inMedia mediaID: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3FandomEntry] {
+    ) async throws -> AO3Loaded<[AO3FandomEntry]> {
         try await client.fetchFandoms(inMedia: mediaID, fallbackStrategy: fallbackStrategy)
     }
 
@@ -31,7 +31,7 @@ public struct AO3BrowseAPI: Sendable {
     public func fandoms(
         in media: AO3MediaCategory,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3FandomEntry] {
+    ) async throws -> AO3Loaded<[AO3FandomEntry]> {
         try await client.fetchFandoms(inMedia: media.id, fallbackStrategy: fallbackStrategy)
     }
 
@@ -39,7 +39,7 @@ public struct AO3BrowseAPI: Sendable {
     public func unassignedFandomsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3FandomEntry> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3FandomEntry>> {
         try await client.fetchUnassignedFandomsPage(page: page, fallbackStrategy: fallbackStrategy)
     }
 
@@ -48,7 +48,7 @@ public struct AO3BrowseAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3FandomEntry] {
+    ) async throws -> AO3Loaded<[AO3FandomEntry]> {
         try await client.fetchAllUnassignedFandoms(
             maxPages: maxPages,
             fallbackStrategy: fallbackStrategy,
@@ -61,7 +61,7 @@ public struct AO3BrowseAPI: Sendable {
     /// Fetches all supported AO3 languages and their work counts (`/languages`).
     public func languages(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3Language] {
+    ) async throws -> AO3Loaded<[AO3Language]> {
         try await client.fetchLanguages(fallbackStrategy: fallbackStrategy)
     }
 }

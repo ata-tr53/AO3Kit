@@ -14,7 +14,7 @@ internal extension AO3Client {
     func fetchBookmark(
         id: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3FicBookmark {
+    ) async throws -> AO3Loaded<AO3FicBookmark> {
         try await fetchCachedItem(
             endpoint: .bookmarks(.show(id: id)),
             fallbackStrategy: fallbackStrategy

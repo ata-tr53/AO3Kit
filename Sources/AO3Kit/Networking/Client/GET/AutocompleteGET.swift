@@ -13,9 +13,9 @@ internal extension AO3Client {
         scope: AO3AutocompleteScope,
         term: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3AutocompleteResult] {
+    ) async throws -> AO3Loaded<[AO3AutocompleteResult]> {
         let trimmed = term.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return [] }
+        guard !trimmed.isEmpty else { return AO3Loaded(value: [], source: .network) }
         
         let endpoint = AO3Endpoint.autocomplete(
             type: scope.endpointType,

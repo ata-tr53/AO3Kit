@@ -12,7 +12,7 @@ internal extension AO3Client {
     func fetchExternalWork(
         id: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3ExternalWork {
+    ) async throws -> AO3Loaded<AO3ExternalWork> {
         try await fetchCachedItem(
             endpoint: .externalWork(.show(id: id)),
             fallbackStrategy: fallbackStrategy

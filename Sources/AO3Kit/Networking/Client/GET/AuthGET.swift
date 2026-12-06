@@ -36,7 +36,7 @@ internal extension AO3Client {
         }
     }
 
-    internal func clearLocalSessionState() {
+    func clearLocalSessionState() {
         cachedCSRFToken = nil
         cachedUsername = nil
         
@@ -55,7 +55,7 @@ internal extension AO3Client {
     // MARK: - Current User API
     
     /// Fetches the currently authenticated user's basic info, including their profile picture.
-    func fetchCurrentUser(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3AuthorLink {
+    func fetchCurrentUser(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AuthorLink> {
         return try await fetchCachedItem(
             endpoint: .home,
             manualKey: "current_user",
@@ -66,8 +66,8 @@ internal extension AO3Client {
     }
     
     /// Fetches the full profile metadata for the currently authenticated user.
-    func fetchCurrentUserProfile(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3AuthorMetadata {
-        let currentUser = try await fetchCurrentUser(fallbackStrategy: fallbackStrategy)
+    func fetchCurrentUserProfile(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AuthorMetadata> {
+        let currentUser = try await fetchCurrentUser(fallbackStrategy: fallbackStrategy).value
         return try await fetchUserProfile(for: currentUser, fallbackStrategy: fallbackStrategy)
     }
 
@@ -77,7 +77,7 @@ internal extension AO3Client {
         for username: String,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3Subscription> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Subscription>> {
         return try await self.fetchPaginated(
             endpoint: .user(username: username, route: .subscriptions),
             page: page,
@@ -91,7 +91,7 @@ internal extension AO3Client {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3Subscription] {
+    ) async throws -> AO3Loaded<[AO3Subscription]> {
         
         return try await self.fetchAllItems(
             endpoint: .user(username: username, route: .subscriptions),

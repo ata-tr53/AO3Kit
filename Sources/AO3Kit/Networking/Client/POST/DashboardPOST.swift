@@ -14,7 +14,7 @@ internal extension AO3Client {
     func fetchRelatedWorks(
         for username: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3RelatedWork] {
+    ) async throws -> AO3Loaded<[AO3RelatedWork]> {
         try await fetchCachedItem(
             endpoint: .user(username: username, route: .relatedWorks(.index)),
             fallbackStrategy: fallbackStrategy
@@ -76,7 +76,7 @@ internal extension AO3Client {
 
     func fetchCoCreatorRequests(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3CoCreatorRequest] {
+    ) async throws -> AO3Loaded<[AO3CoCreatorRequest]> {
         let username = try await resolveCurrentUsername()
         return try await fetchCachedItem(
             endpoint: .user(username: username, route: .creatorships),

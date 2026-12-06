@@ -11,17 +11,33 @@ public actor AO3Cache {
     
     private final class MemoryEntry: NSObject {
         var expirationDate: Date
+        let cachedAt: Date
         let payload: Data
         
-        init(expirationDate: Date, payload: Data) {
+        init(expirationDate: Date, cachedAt: Date, payload: Data) {
             self.expirationDate = expirationDate
+            self.cachedAt = cachedAt
             self.payload = payload
         }
     }
     
     private struct DiskEntry: Codable {
         let expirationDate: Date
+        let cachedAt: Date
         let payload: Data
+        
+        init(expirationDate: Date, cachedAt: Date, payload: Data) {
+            self.expirationDate = expirationDate
+            self.cachedAt = cachedAt
+            self.payload = payload
+        }
+        
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.expirationDate = try container.decode(Date.self, forKey: .expirationDate)
+            self.cachedAt = try container.decodeIfPresent(Date.self, forKey: .cachedAt) ?? self.expirationDate
+            self.payload = try container.decode(Data.self, forKey: .payload)
+        }
     }
     
     private let fileManager = FileManager.default
@@ -91,7 +107,8 @@ public actor AO3Cache {
     ) throws {
         guard let key = resolveKey(id: id, manualKey: manualKey) else { return }
         
-        let expiration = Date().addingTimeInterval(ttl ?? defaultTTL)
+        let now = Date()
+        let expiration = now.addingTimeInterval(ttl ?? defaultTTL)
         let payload = try JSONEncoder().encode(value)
         let safeName = safeFileName(for: key)
         
@@ -101,12 +118,12 @@ public actor AO3Cache {
         }
         
         if usesMemory {
-            let entry = MemoryEntry(expirationDate: expiration, payload: payload)
+            let entry = MemoryEntry(expirationDate: expiration, cachedAt: now, payload: payload)
             memoryCache.setObject(entry, forKey: NSString(string: key))
         }
         
         if usesDisk {
-            let diskEntry = DiskEntry(expirationDate: expiration, payload: payload)
+            let diskEntry = DiskEntry(expirationDate: expiration, cachedAt: now, payload: payload)
             let fileURL = diskCacheURL.appendingPathComponent(safeName)
             let entryData = try JSONEncoder().encode(diskEntry)
             try? entryData.write(to: fileURL, options: Self.diskWriteOptions)
@@ -138,10 +155,12 @@ public actor AO3Cache {
         let safeName = safeFileName(for: key)
         var foundPayload: Data? = nil
         var foundExpiration: Date? = nil
+        var foundCachedAt: Date? = nil
         
         if usesMemory, let memoryEntry = memoryCache.object(forKey: NSString(string: key)) {
             foundPayload = memoryEntry.payload
             foundExpiration = memoryEntry.expirationDate
+            foundCachedAt = memoryEntry.cachedAt
         } else if usesDisk {
             var fileURL = diskCacheURL.appendingPathComponent(safeName)
             if let entryData = try? Data(contentsOf: fileURL),
@@ -149,9 +168,10 @@ public actor AO3Cache {
                 
                 foundPayload = diskEntry.payload
                 foundExpiration = diskEntry.expirationDate
+                foundCachedAt = diskEntry.cachedAt
                 
                 if usesMemory {
-                    let memEntry = MemoryEntry(expirationDate: diskEntry.expirationDate, payload: diskEntry.payload)
+                    let memEntry = MemoryEntry(expirationDate: diskEntry.expirationDate, cachedAt: diskEntry.cachedAt, payload: diskEntry.payload)
                     memoryCache.setObject(memEntry, forKey: NSString(string: key))
                 }
                 
@@ -168,13 +188,13 @@ public actor AO3Cache {
         let decodedData = try JSONDecoder().decode(T.self, from: payload)
         
         if expiration > Date() {
-            return AO3CacheResponse(data: decodedData, state: .upToDate)
+            return AO3CacheResponse(data: decodedData, state: .upToDate, cachedAt: foundCachedAt)
         } else {
             if expirationStrategy == .discard {
                 removeKeys([key])
-                return AO3CacheResponse(data: decodedData, state: .discarded)
+                return AO3CacheResponse(data: decodedData, state: .discarded, cachedAt: foundCachedAt)
             }
-            return AO3CacheResponse(data: decodedData, state: .expired)
+            return AO3CacheResponse(data: decodedData, state: .expired, cachedAt: foundCachedAt)
         }
     }
     
@@ -401,7 +421,7 @@ public actor AO3Cache {
                 let fileURL = diskCacheURL.appendingPathComponent(safeFileName(for: key))
                 if let entryData = try? Data(contentsOf: fileURL),
                    let diskEntry = try? JSONDecoder().decode(DiskEntry.self, from: entryData) {
-                    let expiredEntry = DiskEntry(expirationDate: .distantPast, payload: diskEntry.payload)
+                    let expiredEntry = DiskEntry(expirationDate: .distantPast, cachedAt: diskEntry.cachedAt, payload: diskEntry.payload)
                     if let updatedData = try? JSONEncoder().encode(expiredEntry) {
                         try? updatedData.write(to: fileURL, options: Self.diskWriteOptions)
                     }

@@ -11,7 +11,7 @@ internal extension AO3Client {
 
     func fetchUserPreferences(
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3UserPreferences {
+    ) async throws -> AO3Loaded<AO3UserPreferences> {
         let username = try await resolveCurrentUsername()
         return try await fetchCachedItem(
             endpoint: .user(username: username, route: .preferences),

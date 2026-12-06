@@ -13,14 +13,14 @@ public struct AO3WorksAPI: Sendable {
     public func metadata(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3FicMetadata {
+    ) async throws -> AO3Loaded<AO3FicMetadata> {
         try await client.fetchFicMetadata(for: workID, fallbackStrategy: fallbackStrategy)
     }
     
     public func metadata<Fic: AO3FicModel>(
         for fic: Fic,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3FicMetadata {
+    ) async throws -> AO3Loaded<AO3FicMetadata> {
         try await client.fetchFicMetadata(for: fic.id, fallbackStrategy: fallbackStrategy)
     }
     
@@ -29,14 +29,14 @@ public struct AO3WorksAPI: Sendable {
     public func chaptersList(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3ChapterLink] {
+    ) async throws -> AO3Loaded<[AO3ChapterLink]> {
         try await client.fetchFicChaptersList(for: workID, fallbackStrategy: fallbackStrategy)
     }
     
     public func chaptersList<Fic: AO3FicModel>(
         for fic: Fic,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3ChapterLink] {
+    ) async throws -> AO3Loaded<[AO3ChapterLink]> {
         try await client.fetchFicChaptersList(for: fic.id, fallbackStrategy: fallbackStrategy)
     }
     
@@ -45,14 +45,14 @@ public struct AO3WorksAPI: Sendable {
     public func allChapters(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3Chapter] {
+    ) async throws -> AO3Loaded<[AO3Chapter]> {
         try await client.fetchAllChapters(for: workID, fallbackStrategy: fallbackStrategy)
     }
     
     public func allChapters<Fic: AO3FicModel>(
         for fic: Fic,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3Chapter] {
+    ) async throws -> AO3Loaded<[AO3Chapter]> {
         try await client.fetchAllChapters(for: fic.id, fallbackStrategy: fallbackStrategy)
     }
     
@@ -61,14 +61,14 @@ public struct AO3WorksAPI: Sendable {
     public func chapterContent(
         for chapterLink: AO3ChapterLink,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Chapter {
+    ) async throws -> AO3Loaded<AO3Chapter> {
         try await client.fetchChapterContent(for: chapterLink, fallbackStrategy: fallbackStrategy)
     }
     
     public func chapterContent(
         for links: [AO3ChapterLink],
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3Chapter] {
+    ) async throws -> AO3Loaded<[AO3Chapter]> {
         try await client.fetchChapterContent(for: links, fallbackStrategy: fallbackStrategy)
     }
     
@@ -78,7 +78,7 @@ public struct AO3WorksAPI: Sendable {
         from source: AO3WorkSource,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3FicPreview> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3FicPreview>> {
         try await client.fetchPaginated(
             url: source.url(bypassAdultBlock: client.bypassAdultBlock),
             page: page,
@@ -92,7 +92,7 @@ public struct AO3WorksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3FicPreview] {
+    ) async throws -> AO3Loaded<[AO3FicPreview]> {
         try await client.fetchAllItems(
             url: source.url(bypassAdultBlock: client.bypassAdultBlock),
             maxPages: maxPages,
@@ -108,7 +108,7 @@ public struct AO3WorksAPI: Sendable {
         for target: AO3CommentTarget,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3ChapterCommentThread> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
         try await client.fetchPaginated(
             endpoint: target.endpoint,
             page: page,
@@ -122,7 +122,7 @@ public struct AO3WorksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3ChapterCommentThread] {
+    ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
         try await client.fetchAllItems(
             endpoint: target.endpoint,
             maxPages: maxPages,
@@ -135,7 +135,7 @@ public struct AO3WorksAPI: Sendable {
     public func commentThread(
         for commentID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3ChapterCommentThread {
+    ) async throws -> AO3Loaded<AO3ChapterCommentThread> {
         try await client.fetchCommentThread(for: commentID, fallbackStrategy: fallbackStrategy)
     }
     
@@ -224,14 +224,14 @@ public struct AO3WorksAPI: Sendable {
     public func downloadLinks(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3DownloadLink] {
+    ) async throws -> AO3Loaded<[AO3DownloadLink]> {
         try await client.fetchDownloadLinks(for: workID, fallbackStrategy: fallbackStrategy)
     }
 
     public func downloadLinks<Fic: AO3FicModel>(
         for fic: Fic,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> [AO3DownloadLink] {
+    ) async throws -> AO3Loaded<[AO3DownloadLink]> {
         try await client.fetchDownloadLinks(for: fic.id, fallbackStrategy: fallbackStrategy)
     }
 
@@ -239,7 +239,7 @@ public struct AO3WorksAPI: Sendable {
         workID: Int,
         format: AO3DownloadFormat,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3WorkDownload {
+    ) async throws -> AO3Loaded<AO3WorkDownload> {
         try await client.downloadWork(workID: workID, format: format, fallbackStrategy: fallbackStrategy)
     }
 
@@ -247,7 +247,7 @@ public struct AO3WorksAPI: Sendable {
         _ fic: Fic,
         format: AO3DownloadFormat,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3WorkDownload {
+    ) async throws -> AO3Loaded<AO3WorkDownload> {
         try await client.downloadWork(workID: fic.id, format: format, fallbackStrategy: fallbackStrategy)
     }
 
@@ -260,14 +260,14 @@ public struct AO3WorksAPI: Sendable {
     public func kudos(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3WorkKudos {
+    ) async throws -> AO3Loaded<AO3WorkKudos> {
         try await client.fetchWorkKudos(for: workID, fallbackStrategy: fallbackStrategy)
     }
 
     public func kudos<Fic: AO3FicModel>(
         for fic: Fic,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3WorkKudos {
+    ) async throws -> AO3Loaded<AO3WorkKudos> {
         try await client.fetchWorkKudos(for: fic.id, fallbackStrategy: fallbackStrategy)
     }
 
@@ -277,7 +277,7 @@ public struct AO3WorksAPI: Sendable {
         for target: Target,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3ChapterCommentThread> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
         try await client.fetchPaginated(
             endpoint: target.commentsEndpoint,
             page: page,
@@ -291,7 +291,7 @@ public struct AO3WorksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3ChapterCommentThread] {
+    ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
         try await client.fetchAllItems(
             endpoint: target.commentsEndpoint,
             maxPages: maxPages,
@@ -372,7 +372,7 @@ public struct AO3WorksAPI: Sendable {
         for workID: Int,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3ChapterCommentThread> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
         try await client.fetchPaginated(
             endpoint: .work(id: workID, route: .comments(.unreviewed)),
             page: page,
@@ -385,7 +385,7 @@ public struct AO3WorksAPI: Sendable {
         for fic: Fic,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3PaginatedResult<AO3ChapterCommentThread> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
         try await unreviewedCommentsPage(for: fic.id, page: page, fallbackStrategy: fallbackStrategy)
     }
 
@@ -394,7 +394,7 @@ public struct AO3WorksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3ChapterCommentThread] {
+    ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
         try await client.fetchAllItems(
             endpoint: .work(id: workID, route: .comments(.unreviewed)),
             maxPages: maxPages,
@@ -409,7 +409,7 @@ public struct AO3WorksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> [AO3ChapterCommentThread] {
+    ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
         try await allUnreviewedComments(
             for: fic.id,
             maxPages: maxPages,
@@ -575,7 +575,7 @@ public struct AO3WorksAPI: Sendable {
     public func externalWork(
         id: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3ExternalWork {
+    ) async throws -> AO3Loaded<AO3ExternalWork> {
         try await client.fetchExternalWork(id: id, fallbackStrategy: fallbackStrategy)
     }
 
