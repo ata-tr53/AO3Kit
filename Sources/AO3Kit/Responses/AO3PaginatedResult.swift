@@ -68,7 +68,7 @@ public struct AO3PageSequence<Item: Sendable & Codable & AO3Response>: AsyncSequ
         maxPages: AO3PageLimit = .unlimited,
         fetchPage: @escaping @Sendable (Int) async throws -> Element
     ) {
-        self.startPage = max(1, startPage)
+        self.startPage = Swift.max(1, startPage)
         self.maxPages = maxPages
         self.fetchPage = fetchPage
     }
