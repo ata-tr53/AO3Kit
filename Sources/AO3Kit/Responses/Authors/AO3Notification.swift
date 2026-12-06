@@ -21,4 +21,22 @@ public struct AO3Notification: Identifiable, Sendable, Codable, Hashable, AO3Res
     
     public static var responseType: ResponseType { return .inboxNotification }
     public var icon: AO3Image? { return user.displayIcon }
+    
+    public init(
+        id: Int,
+        user: AO3CommenterType,
+        commentLocation: AO3CommentLink,
+        relativeDate: String,
+        contentHTML: String,
+        isRead: Bool,
+        isRepliedTo: Bool
+    ) {
+        self.id = id
+        self.user = user
+        self.commentLocation = commentLocation
+        self.relativeDate = relativeDate
+        self.contentHTML = contentHTML
+        self.isRead = isRead
+        self.isRepliedTo = isRepliedTo
+    }
 }

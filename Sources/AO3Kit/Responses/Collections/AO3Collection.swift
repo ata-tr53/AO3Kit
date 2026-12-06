@@ -10,7 +10,7 @@ import Foundation
 
 public struct AO3Collection: Identifiable, Sendable, Codable, AO3CollectionModel, AO3IconPresentable {
     /// The unique, URL-safe short name
-    public var id: String 
+    public let id: String
     
     /// The formatted display name.
     public var displayName: String
@@ -60,6 +60,40 @@ public struct AO3Collection: Identifiable, Sendable, Codable, AO3CollectionModel
     
     public var url: URL? {
         return URL(string: "https://archiveofourown.org/collections/\(id)")
+    }
+    
+    public init(
+        id: String,
+        displayName: String,
+        icon: AO3Image? = nil,
+        maintainers: [AO3AuthorLink],
+        parentCollection: AO3CollectionLink? = nil,
+        summaryHTML: String? = nil,
+        faqHTML: String? = nil,
+        rulesHTML: String? = nil,
+        options: AO3CollectionOptions,
+        challengeType: AO3ChallengeType? = nil,
+        fandomCount: Int,
+        workCount: Int,
+        bookmarkCount: Int,
+        subCollectionCount: Int,
+        date: Date
+    ) {
+        self.id = id
+        self.displayName = displayName
+        self.icon = icon
+        self.maintainers = maintainers
+        self.parentCollection = parentCollection
+        self.summaryHTML = summaryHTML
+        self.faqHTML = faqHTML
+        self.rulesHTML = rulesHTML
+        self.options = options
+        self.challengeType = challengeType
+        self.fandomCount = fandomCount
+        self.workCount = workCount
+        self.bookmarkCount = bookmarkCount
+        self.subCollectionCount = subCollectionCount
+        self.date = date
     }
 }
 

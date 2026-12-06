@@ -8,7 +8,7 @@
 import Foundation
 
 public struct AO3RelatedWork: Identifiable, Sendable, Codable, AO3Response {
-    public var id: Int
+    public let id: Int
     public var workTitle: String
     public var workURL: URL?
     public var authorName: String?

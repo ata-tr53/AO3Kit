@@ -21,4 +21,18 @@ public struct AO3AuthorPseudLink: Codable, Sendable, Hashable, Identifiable, AO3
     public var workCount: Int?
     
     public static var responseType: ResponseType { return .user }
+    
+    public init(
+        username: String,
+        pseudName: String,
+        summary: String? = nil,
+        icon: AO3Image? = nil,
+        workCount: Int? = nil
+    ) {
+        self.username = username
+        self.pseudName = pseudName
+        self.summary = summary
+        self.icon = icon
+        self.workCount = workCount
+    }
 }

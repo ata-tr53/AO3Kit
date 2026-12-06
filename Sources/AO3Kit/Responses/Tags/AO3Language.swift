@@ -8,7 +8,7 @@
 import Foundation
 
 public struct AO3Language: Identifiable, Sendable, Codable, Hashable, AO3Response {
-    public var id: String
+    public let id: String
     public var name: String
     public var workCount: Int
 

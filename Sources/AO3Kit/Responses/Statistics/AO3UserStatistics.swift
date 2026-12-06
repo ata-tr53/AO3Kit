@@ -36,12 +36,39 @@ public struct AO3UserStatistics: Identifiable, Sendable, Codable, Hashable, AO3R
     }
     
     public static var responseType: ResponseType { return .stats }
+    
+    public init(
+        id: String,
+        userSubscriptions: Int,
+        totalKudos: Int,
+        totalCommentThreads: Int,
+        totalBookmarks: Int,
+        totalSubscriptions: Int,
+        totalWordCount: Int,
+        totalHits: Int,
+        fandoms: [AO3FandomStatistics]
+    ) {
+        self.id = id
+        self.userSubscriptions = userSubscriptions
+        self.totalKudos = totalKudos
+        self.totalCommentThreads = totalCommentThreads
+        self.totalBookmarks = totalBookmarks
+        self.totalSubscriptions = totalSubscriptions
+        self.totalWordCount = totalWordCount
+        self.totalHits = totalHits
+        self.fandoms = fandoms
+    }
 }
 
 public struct AO3FandomStatistics: Identifiable, Sendable, Codable, Hashable {
     public var id: String { fandomName }
     public var fandomName: String
     public var works: [AO3WorkStatistics]
+    
+    public init(fandomName: String, works: [AO3WorkStatistics]) {
+        self.fandomName = fandomName
+        self.works = works
+    }
 }
 
 public struct AO3WorkStatistics: Identifiable, Sendable, Codable, Hashable, AO3FicModel {
@@ -69,4 +96,24 @@ public struct AO3WorkStatistics: Identifiable, Sendable, Codable, Hashable, AO3F
     
     public var displayName: String { self.workTitle }
     public static var responseType: ResponseType { .work }
+    
+    public init(
+        id: Int,
+        workTitle: String,
+        wordCount: Int,
+        subscriptions: Int,
+        hits: Int,
+        kudos: Int,
+        commentThreads: Int,
+        bookmarks: Int
+    ) {
+        self.id = id
+        self.workTitle = workTitle
+        self.wordCount = wordCount
+        self.subscriptions = subscriptions
+        self.hits = hits
+        self.kudos = kudos
+        self.commentThreads = commentThreads
+        self.bookmarks = bookmarks
+    }
 }

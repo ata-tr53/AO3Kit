@@ -40,4 +40,10 @@ public struct AO3Subscription: Identifiable, Sendable, Codable, Hashable, AO3Res
     public var type: AO3SubscriptionType
     
     public static var responseType: ResponseType { .subscription }
+    
+    public init(id: Int, name: String, type: AO3SubscriptionType) {
+        self.id = id
+        self.name = name
+        self.type = type
+    }
 }

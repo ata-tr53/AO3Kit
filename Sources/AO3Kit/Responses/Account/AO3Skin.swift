@@ -13,7 +13,7 @@ public enum AO3SkinType: String, Sendable, Codable, Hashable {
 }
 
 public struct AO3Skin: AO3SkinModel {
-    public var id: Int
+    public let id: Int
     public var title: String
     public var author: String?
     public var description: String?
@@ -41,7 +41,7 @@ public struct AO3Skin: AO3SkinModel {
 }
 
 public struct AO3SkinDetails: AO3SkinModel {
-    public var id: Int
+    public let id: Int
     public var title: String
     public var author: String?
     public var description: String?

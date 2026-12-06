@@ -20,7 +20,7 @@ public struct AO3FandomEntry: Identifiable, Sendable, Codable, AO3TagModel {
 }
 
 public struct AO3MediaCategory: Identifiable, Sendable, Codable, Hashable, AO3Response {
-    public var id: String
+    public let id: String
     public var name: String
     public var featuredFandoms: [AO3FandomEntry]
 

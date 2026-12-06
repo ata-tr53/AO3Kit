@@ -254,6 +254,18 @@ public struct AO3TagSearchResult: Identifiable, Sendable, Codable, Hashable, AO3
     public let usesCount: Int
     
     public static var responseType: ResponseType { .tag }
+    
+    public init(
+        name: String,
+        type: AO3TagSearchFilter.TagType? = nil,
+        isCanonical: Bool,
+        usesCount: Int
+    ) {
+        self.name = name
+        self.type = type
+        self.isCanonical = isCanonical
+        self.usesCount = usesCount
+    }
 }
 
 // MARK: People Search Filter & Result
@@ -287,6 +299,12 @@ public struct AO3PersonSearchResult: Identifiable, Sendable, Codable, Hashable, 
     public let bookmarkCount: Int
     
     public static var responseType: ResponseType { .user }
+    
+    public init(author: AO3AuthorLink, workCount: Int, bookmarkCount: Int) {
+        self.author = author
+        self.workCount = workCount
+        self.bookmarkCount = bookmarkCount
+    }
 }
 
 // MARK: Internal Tag ID Mappings for AO3 Search

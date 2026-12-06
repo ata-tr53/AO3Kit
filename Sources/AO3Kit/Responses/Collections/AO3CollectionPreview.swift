@@ -10,7 +10,7 @@ import Foundation
 
 public struct AO3CollectionPreview: Identifiable, Sendable, Codable, AO3CollectionModel, AO3IconPresentable {
     /// The unique, URL-safe short name
-    public var id: String
+    public let id: String
     
     /// The formatted display name.
     public var displayName: String
@@ -42,4 +42,26 @@ public struct AO3CollectionPreview: Identifiable, Sendable, Codable, AO3Collecti
     public var date: Date
     
     public static var responseType: ResponseType { return .collection }
+    
+    public init(
+        id: String,
+        displayName: String,
+        icon: AO3Image? = nil,
+        maintainers: [AO3AuthorLink],
+        summaryHTML: String? = nil,
+        options: AO3CollectionOptions,
+        workCount: Int,
+        bookmarkCount: Int,
+        date: Date
+    ) {
+        self.id = id
+        self.displayName = displayName
+        self.icon = icon
+        self.maintainers = maintainers
+        self.summaryHTML = summaryHTML
+        self.options = options
+        self.workCount = workCount
+        self.bookmarkCount = bookmarkCount
+        self.date = date
+    }
 }

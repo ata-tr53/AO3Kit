@@ -8,7 +8,7 @@
 import Foundation
 
 public struct AO3TagFeed: Identifiable, Sendable, Codable, Hashable, AO3Response {
-    public var id: String
+    public let id: String
     public var title: String
     public var updated: Date?
     public var feedURL: URL?

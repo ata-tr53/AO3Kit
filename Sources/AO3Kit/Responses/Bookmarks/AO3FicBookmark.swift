@@ -42,7 +42,7 @@ public enum AO3BookmarkVisibility: String, Sendable, Codable, Hashable {
 }
 
 public struct AO3FicBookmark: Identifiable, Sendable, Codable, AO3Response {
-    public var id: Int
+    public let id: Int
     
     public var target: AO3BookmarkedItem
     

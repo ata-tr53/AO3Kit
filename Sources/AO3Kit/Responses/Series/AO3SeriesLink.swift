@@ -7,9 +7,15 @@
 
 
 public struct AO3SeriesLink: Identifiable, Sendable, Codable, AO3SeriesModel {
-    public var id: Int
+    public let id: Int
     public var name: String
     public var partIndex: Int?
     
     public static var responseType: ResponseType { return .series }
+    
+    public init(id: Int, name: String, partIndex: Int? = nil) {
+        self.id = id
+        self.name = name
+        self.partIndex = partIndex
+    }
 }

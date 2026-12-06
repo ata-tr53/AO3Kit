@@ -8,7 +8,7 @@
 import Foundation
 
 public struct AO3Series: Identifiable, Sendable, Codable, AO3Subscribable, AO3SeriesModel {
-    public var id: Int
+    public let id: Int
     
     public var name: String
     public var creators: [AO3AuthorLink]
@@ -42,4 +42,34 @@ public struct AO3Series: Identifiable, Sendable, Codable, AO3Subscribable, AO3Se
     public var relationships: [String] { Array(Set(self.fics.flatMap(\.relationships))).sorted() }
     public var characters: [String] { Array(Set(self.fics.flatMap(\.characters))).sorted() }
     public var additionalTags: [String] { Array(Set(self.fics.flatMap(\.additionalTags))).sorted() }
+    
+    public init(
+        id: Int,
+        name: String,
+        creators: [AO3AuthorLink],
+        startDate: Date,
+        updateDate: Date? = nil,
+        description: String? = nil,
+        notes: String? = nil,
+        wordCount: Int,
+        ficCount: Int,
+        bookmarks: Int,
+        status: AO3FicStatus,
+        fics: [AO3FicPreview],
+        subscriptionRecordID: Int? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.creators = creators
+        self.startDate = startDate
+        self.updateDate = updateDate
+        self.description = description
+        self.notes = notes
+        self.wordCount = wordCount
+        self.ficCount = ficCount
+        self.bookmarks = bookmarks
+        self.status = status
+        self.fics = fics
+        self.subscriptionRecordID = subscriptionRecordID
+    }
 }

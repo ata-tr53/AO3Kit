@@ -9,7 +9,7 @@ import Foundation
 
 public struct AO3AuthorMetadata: Identifiable, Sendable, Codable, Hashable, AO3Subscribable, AO3Mutable, AO3Blockable, AO3AuthorModel, AO3IconPresentable {
     
-    public var id: Int
+    public let id: Int
     
     public var username: String
     public var profilePicture: AO3Image
@@ -75,7 +75,57 @@ public struct AO3AuthorMetadata: Identifiable, Sendable, Codable, Hashable, AO3S
                 "Related Works": self.relatedWorksCount
             ]
         }
+        
+        public init(
+            id: Int,
+            inboxCount: Int,
+            signupCount: Int,
+            assignmentsCount: Int,
+            claimsCount: Int,
+            relatedWorksCount: Int
+        ) {
+            self.id = id
+            self.inboxCount = inboxCount
+            self.signupCount = signupCount
+            self.assignmentsCount = assignmentsCount
+            self.claimsCount = claimsCount
+            self.relatedWorksCount = relatedWorksCount
+        }
     }
     
     public var isCurrentUser: Bool { self.signedInMetadata != nil }
+    
+    public init(
+        id: Int,
+        username: String,
+        profilePicture: AO3Image,
+        pseuds: [String],
+        joinDate: Date,
+        biography: String? = nil,
+        workCount: Int,
+        seriesCount: Int,
+        bookmarkCount: Int,
+        collectionCount: Int,
+        giftsCount: Int,
+        signedInMetadata: AO3SignedInUserMetadata? = nil,
+        subscriptionRecordID: Int? = nil,
+        unblockActionID: Int? = nil,
+        unmuteActionID: Int? = nil
+    ) {
+        self.id = id
+        self.username = username
+        self.profilePicture = profilePicture
+        self.pseuds = pseuds
+        self.joinDate = joinDate
+        self.biography = biography
+        self.workCount = workCount
+        self.seriesCount = seriesCount
+        self.bookmarkCount = bookmarkCount
+        self.collectionCount = collectionCount
+        self.giftsCount = giftsCount
+        self.signedInMetadata = signedInMetadata
+        self.subscriptionRecordID = subscriptionRecordID
+        self.unblockActionID = unblockActionID
+        self.unmuteActionID = unmuteActionID
+    }
 }

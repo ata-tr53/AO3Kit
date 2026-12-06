@@ -19,6 +19,11 @@ public struct AO3Image: Identifiable, Sendable, Codable, Hashable {
     public var isDefault: Bool {
         self.source.contains("/images/skins/iconsets/default/icon_user.png")
     }
+    
+    public init(description: String? = nil, source: String) {
+        self.description = description
+        self.source = source
+    }
 }
 
 

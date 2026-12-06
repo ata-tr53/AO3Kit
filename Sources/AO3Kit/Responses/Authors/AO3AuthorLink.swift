@@ -10,7 +10,7 @@ import Foundation
 
 public struct AO3AuthorLink: Identifiable, Sendable, Codable, Hashable, AO3AuthorModel, AO3IconPresentable {
     /// /users/[id]/pseuds/[pseudID]
-    public var id: String
+    public let id: String
     
     public var pseudID: String
     
@@ -54,4 +54,10 @@ public struct AO3MutedBlockedLink: Identifiable, Sendable, Codable, Hashable, AO
     
     public var unmuteActionID: Int?
     public var unblockActionID: Int?
+    
+    public init(authorLink: AO3AuthorLink, unmuteActionID: Int? = nil, unblockActionID: Int? = nil) {
+        self.authorLink = authorLink
+        self.unmuteActionID = unmuteActionID
+        self.unblockActionID = unblockActionID
+    }
 }

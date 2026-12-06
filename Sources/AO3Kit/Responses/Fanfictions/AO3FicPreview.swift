@@ -8,7 +8,7 @@
 import Foundation
 
 public struct AO3FicPreview: Identifiable, Sendable, Codable, AO3FicModel {
-    public var id: Int
+    public let id: Int
     
     public var displayName: String
     public var summary: String?
@@ -43,6 +43,58 @@ public struct AO3FicPreview: Identifiable, Sendable, Codable, AO3FicModel {
     public var hitCount: Int?
     
     public static var responseType: ResponseType { return .work }
+    
+    public init(
+        id: Int,
+        displayName: String,
+        summary: String? = nil,
+        authors: [AO3AuthorLink],
+        gifted: [AO3AuthorLink] = [],
+        fandoms: [String],
+        relationships: [String],
+        characters: [String],
+        additionalTags: [String],
+        series: [AO3SeriesLink] = [],
+        latestUpdateDate: Date? = nil,
+        wordCount: Int,
+        currentChapterCount: Int,
+        expectedChapterCount: Int? = nil,
+        isRestricted: Bool,
+        language: String,
+        status: AO3FicStatus,
+        contentRating: AO3ContentRating,
+        relationshipCategories: [AO3RelationshipCategory],
+        archiveWarnings: [AO3ContentWarning],
+        commentCount: Int,
+        kudosCount: Int,
+        bookmarkCount: Int,
+        hitCount: Int? = nil
+    ) {
+        self.id = id
+        self.displayName = displayName
+        self.summary = summary
+        self.authors = authors
+        self.gifted = gifted
+        self.fandoms = fandoms
+        self.relationships = relationships
+        self.characters = characters
+        self.additionalTags = additionalTags
+        self.series = series
+        self.latestUpdateDate = latestUpdateDate
+        self.wordCount = wordCount
+        self.currentChapterCount = currentChapterCount
+        self.expectedChapterCount = expectedChapterCount
+        self.isRestricted = isRestricted
+        self.language = language
+        self.status = status
+        self.contentRating = contentRating
+        self.relationshipCategories = relationshipCategories
+        self.archiveWarnings = archiveWarnings
+        self.commentCount = commentCount
+        self.kudosCount = kudosCount
+        self.bookmarkCount = bookmarkCount
+        self.hitCount = hitCount
+    }
 }
 
 
@@ -60,4 +112,20 @@ public struct AO3HistoryFicPreview: Identifiable, Sendable, Codable, AO3FicModel
     public var isMarkedForLater: Bool
     
     public let deleteActionID: Int
+    
+    public init(
+        preview: AO3FicPreview,
+        lastVisitTime: Date,
+        newUpdateAvailable: Bool,
+        visitCount: Int,
+        isMarkedForLater: Bool,
+        deleteActionID: Int
+    ) {
+        self.preview = preview
+        self.lastVisitTime = lastVisitTime
+        self.newUpdateAvailable = newUpdateAvailable
+        self.visitCount = visitCount
+        self.isMarkedForLater = isMarkedForLater
+        self.deleteActionID = deleteActionID
+    }
 }

@@ -7,9 +7,14 @@
 
 
 public struct AO3CollectionLink: Identifiable, Sendable, Codable, AO3CollectionModel {
-    public var id: String
+    public let id: String
     
     public var displayName: String
     
     public static var responseType: ResponseType { return .collection }
+    
+    public init(id: String, displayName: String) {
+        self.id = id
+        self.displayName = displayName
+    }
 }

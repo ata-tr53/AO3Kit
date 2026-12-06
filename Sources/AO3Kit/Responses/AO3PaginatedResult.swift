@@ -42,5 +42,11 @@ public struct AO3PaginatedResult<T: Sendable & Codable & AO3Response>: Sendable,
         return currentPage < totalPages
     }
     
-    public static var responseType: ResponseType { return T.responseType}
+    public static var responseType: ResponseType { return T.responseType }
+    
+    public init(items: [T], currentPage: Int, totalPages: Int) {
+        self.items = items
+        self.currentPage = currentPage
+        self.totalPages = totalPages
+    }
 }

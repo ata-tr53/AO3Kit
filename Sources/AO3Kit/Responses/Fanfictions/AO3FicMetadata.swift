@@ -11,7 +11,7 @@ import Foundation
 // MARK: Metadata Structure
 
 public struct AO3FicMetadata: Identifiable, Sendable, Codable, AO3Subscribable, AO3FicModel {
-    public var id: Int
+    public let id: Int
     
     public var displayName: String
     public var summary: String?
@@ -55,6 +55,70 @@ public struct AO3FicMetadata: Identifiable, Sendable, Codable, AO3Subscribable, 
     public var subscribableID: Int { return self.id }
     
     public static var responseType: ResponseType { return .work }
+    
+    public init(
+        id: Int,
+        displayName: String,
+        summary: String? = nil,
+        notes: String? = nil,
+        endNotes: String? = nil,
+        authors: [AO3AuthorLink],
+        fandoms: [String],
+        relationships: [String],
+        characters: [String],
+        additionalTags: [String],
+        series: [AO3SeriesLink],
+        collections: [AO3CollectionLink],
+        chapters: [AO3ChapterLink],
+        publishDate: Date,
+        updateDate: Date? = nil,
+        wordCount: Int,
+        currentChapterCount: Int,
+        expectedChapterCount: Int? = nil,
+        isRestricted: Bool,
+        language: String,
+        status: AO3FicStatus,
+        contentRating: AO3ContentRating,
+        relationshipCategories: [AO3RelationshipCategory],
+        archiveWarnings: [AO3ContentWarning],
+        commentCount: Int,
+        kudosCount: Int,
+        bookmarkCount: Int,
+        hitCount: Int? = nil,
+        workSkinCSS: String? = nil,
+        subscriptionRecordID: Int? = nil
+    ) {
+        self.id = id
+        self.displayName = displayName
+        self.summary = summary
+        self.notes = notes
+        self.endNotes = endNotes
+        self.authors = authors
+        self.fandoms = fandoms
+        self.relationships = relationships
+        self.characters = characters
+        self.additionalTags = additionalTags
+        self.series = series
+        self.collections = collections
+        self.chapters = chapters
+        self.publishDate = publishDate
+        self.updateDate = updateDate
+        self.wordCount = wordCount
+        self.currentChapterCount = currentChapterCount
+        self.expectedChapterCount = expectedChapterCount
+        self.isRestricted = isRestricted
+        self.language = language
+        self.status = status
+        self.contentRating = contentRating
+        self.relationshipCategories = relationshipCategories
+        self.archiveWarnings = archiveWarnings
+        self.commentCount = commentCount
+        self.kudosCount = kudosCount
+        self.bookmarkCount = bookmarkCount
+        self.hitCount = hitCount
+        self.workSkinCSS = workSkinCSS
+        self.subscriptionRecordID = subscriptionRecordID
+    }
 }
 
 // MARK: Enums

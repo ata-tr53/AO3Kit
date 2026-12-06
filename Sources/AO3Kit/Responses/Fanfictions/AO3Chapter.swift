@@ -8,7 +8,7 @@
 import Foundation
 
 public struct AO3Chapter: Identifiable, Sendable, Codable, AO3Response {
-    public var id: Int?
+    public let id: Int?
     
     public var index: Int
     public var title: String
@@ -23,11 +23,33 @@ public struct AO3Chapter: Identifiable, Sendable, Codable, AO3Response {
     public var content: String
     
     public static var responseType: ResponseType { return .chapter }
+    
+    public init(
+        id: Int? = nil,
+        index: Int,
+        title: String,
+        summary: String? = nil,
+        notes: String? = nil,
+        endNotes: String? = nil,
+        authors: [AO3AuthorLink],
+        publicationDate: Date? = nil,
+        content: String
+    ) {
+        self.id = id
+        self.index = index
+        self.title = title
+        self.summary = summary
+        self.notes = notes
+        self.endNotes = endNotes
+        self.authors = authors
+        self.publicationDate = publicationDate
+        self.content = content
+    }
 }
 
 
 public struct AO3ChapterLink: Identifiable, Sendable, Codable, Hashable, Equatable, AO3Response {
-    public var id: Int
+    public let id: Int
     public var index: Int
     public var name: String
     

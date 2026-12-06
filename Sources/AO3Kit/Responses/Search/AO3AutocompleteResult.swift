@@ -15,6 +15,11 @@ public struct AO3AutocompleteResult: Identifiable, Sendable, Codable, Hashable, 
     public let name: String
     
     public static var responseType: ResponseType { .autocomplete }
+    
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
 }
 
 public enum AO3AutocompleteScope: Sendable, Equatable, Hashable {

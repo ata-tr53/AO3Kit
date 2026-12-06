@@ -21,12 +21,17 @@ public actor AO3Cache {
         }
     }
     
+    /// Schema version written into disk cache envelopes. Bump when persisted response models change incompatibly.
+    public static let schemaVersion: Int = 1
+    
     private struct DiskEntry: Codable {
+        let schemaVersion: Int
         let expirationDate: Date
         let cachedAt: Date
         let payload: Data
         
-        init(expirationDate: Date, cachedAt: Date, payload: Data) {
+        init(schemaVersion: Int = AO3Cache.schemaVersion, expirationDate: Date, cachedAt: Date, payload: Data) {
+            self.schemaVersion = schemaVersion
             self.expirationDate = expirationDate
             self.cachedAt = cachedAt
             self.payload = payload
@@ -34,6 +39,7 @@ public actor AO3Cache {
         
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 0
             self.expirationDate = try container.decode(Date.self, forKey: .expirationDate)
             self.cachedAt = try container.decodeIfPresent(Date.self, forKey: .cachedAt) ?? self.expirationDate
             self.payload = try container.decode(Data.self, forKey: .payload)
@@ -165,19 +171,22 @@ public actor AO3Cache {
             var fileURL = diskCacheURL.appendingPathComponent(safeName)
             if let entryData = try? Data(contentsOf: fileURL),
                let diskEntry = try? JSONDecoder().decode(DiskEntry.self, from: entryData) {
-                
-                foundPayload = diskEntry.payload
-                foundExpiration = diskEntry.expirationDate
-                foundCachedAt = diskEntry.cachedAt
-                
-                if usesMemory {
-                    let memEntry = MemoryEntry(expirationDate: diskEntry.expirationDate, cachedAt: diskEntry.cachedAt, payload: diskEntry.payload)
-                    memoryCache.setObject(memEntry, forKey: NSString(string: key))
+                if diskEntry.schemaVersion != Self.schemaVersion {
+                    removeKeys([key])
+                } else {
+                    foundPayload = diskEntry.payload
+                    foundExpiration = diskEntry.expirationDate
+                    foundCachedAt = diskEntry.cachedAt
+                    
+                    if usesMemory {
+                        let memEntry = MemoryEntry(expirationDate: diskEntry.expirationDate, cachedAt: diskEntry.cachedAt, payload: diskEntry.payload)
+                        memoryCache.setObject(memEntry, forKey: NSString(string: key))
+                    }
+                    
+                    var resourceValues = URLResourceValues()
+                    resourceValues.contentAccessDate = Date()
+                    try? fileURL.setResourceValues(resourceValues)
                 }
-                
-                var resourceValues = URLResourceValues()
-                resourceValues.contentAccessDate = Date()
-                try? fileURL.setResourceValues(resourceValues)
             }
         }
         
@@ -267,7 +276,7 @@ public actor AO3Cache {
             guard let data = try? Data(contentsOf: fileURL),
                   let entry = try? JSONDecoder().decode(DiskEntry.self, from: data) else { continue }
             
-            if entry.expirationDate < now {
+            if entry.schemaVersion != Self.schemaVersion || entry.expirationDate < now {
                 try? fileManager.removeItem(at: fileURL)
                 if let key = fileNameToKey.removeValue(forKey: fileURL.lastPathComponent) {
                     memoryCache.removeObject(forKey: NSString(string: key))

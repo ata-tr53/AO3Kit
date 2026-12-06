@@ -8,7 +8,7 @@
 import Foundation
 
 public struct AO3CoCreatorRequest: Identifiable, Sendable, Codable, AO3Response {
-    public var id: Int
+    public let id: Int
     public var creationTitle: String
     public var creationURL: URL?
     public var creationType: String

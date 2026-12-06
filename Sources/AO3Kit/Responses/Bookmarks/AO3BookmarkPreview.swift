@@ -9,7 +9,7 @@ import Foundation
 
 public struct AO3BookmarkPreview: Identifiable, Sendable, Codable, AO3Response {
     /// A local UUID since these short blurbs do not expose a native AO3 Bookmark ID.
-    public var id: UUID = UUID()
+    public let id: UUID
     
     public var user: AO3AuthorLink
     public var bookmarkDate: Date
