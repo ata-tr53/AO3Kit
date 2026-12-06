@@ -72,4 +72,14 @@ internal extension DateFormatter {
         ],
         timeZone: nil
     )
+    
+    /// RFC 7231 HTTP-date formats for headers such as `Retry-After`.
+    static let httpDateFormatter = AO3DateParser(
+        formats: [
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEEE, dd-MMM-yy HH:mm:ss zzz",
+            "EEE MMM d HH:mm:ss yyyy"
+        ],
+        timeZone: TimeZone(secondsFromGMT: 0)
+    )
 }

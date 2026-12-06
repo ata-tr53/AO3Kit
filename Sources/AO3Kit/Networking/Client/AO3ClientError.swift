@@ -8,12 +8,16 @@
 import Foundation
 
 
-public enum AO3ClientError: Error {
+public enum AO3ClientError: Error, Equatable, Sendable {
     case invalidURL
     case invalidResponse
     case invalidData
     case noDataFound
     case invalidStatusCode
+    case httpStatus(Int)
+    case notFound
+    case forbidden
+    case rateLimited(retryAfter: TimeInterval?)
     case invalidJSON
     case invalidURLResponse
     case invalidURLQuery
@@ -46,6 +50,21 @@ extension AO3ClientError: LocalizedError {
             
         case .invalidStatusCode:
             return String(localized: "The server responded with an unsupported status code.")
+            
+        case .httpStatus(let code):
+            return "The server responded with HTTP status \(code)."
+            
+        case .notFound:
+            return String(localized: "The requested resource could not be found on AO3.")
+            
+        case .forbidden:
+            return String(localized: "You do not have permission to access this resource.")
+            
+        case .rateLimited(let retryAfter):
+            if let retryAfter, retryAfter > 0 {
+                return "AO3 rate limit reached. Please retry after \(Int(retryAfter.rounded(.up))) seconds."
+            }
+            return String(localized: "AO3 rate limit reached. Please try again later.")
             
         case .invalidJSON:
             return String(localized: "Failed to parse the server response.")

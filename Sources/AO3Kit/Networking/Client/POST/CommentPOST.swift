@@ -19,6 +19,7 @@ internal extension AO3Client {
         chapterID: Int,
         replyToCommentID: Int? = nil
     ) async throws {
+        guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard let chapterURL = AO3Endpoint.chapter(id: chapterID, route: .main).url() else {
             throw AO3ClientError.invalidURL
         }
@@ -27,8 +28,6 @@ internal extension AO3Client {
         let csrfToken = try AO3Parser.parseCSRFToken(from: pageHTML)
         
         let pseudMap = try AO3Parser.parsePseudIDs(from: pageHTML)
-        
-        Logger.network.log("Pseuds: \n \(pseudMap) \n\n \(pseudName)")
         
         guard let pseudIntID = pseudMap[pseudName] else {
             throw AO3ClientError.pseudNotFound
@@ -63,7 +62,7 @@ internal extension AO3Client {
         )
         
         if responseHTML.contains("errorExplanation") {
-            Logger.network.error("⚠️ AO3 returned a silent error in the HTML. Dumping HTML to console: \n \(responseHTML)")
+            Logger.network.error("⚠️ AO3 rejected the comment submission (errorExplanation returned).")
             throw AO3ClientError.invalidData
         }
 

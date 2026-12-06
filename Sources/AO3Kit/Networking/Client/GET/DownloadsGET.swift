@@ -29,23 +29,21 @@ internal extension AO3Client {
         let taskKey = "work_download_\(link.workID)_\(link.format.rawValue)"
 
         let data: Data = try await taskTracker.track(key: taskKey) {
-            try await AO3NetworkMonitor.shared.requireConnection()
-            try await AO3RateLimiter.shared.waitIfNeeded()
-
             var request = URLRequest(url: link.url)
+            request.httpMethod = HTTPMethod.get.rawValue
             request.setValue(self.userAgent, forHTTPHeaderField: "User-Agent")
 
-            let (data, response) = try await self.session.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode) else {
-                throw AO3ClientError.invalidResponse
-            }
-
-            return data
+            return try await self.executeNetworkCall(request: request, maxRetries: 3)
         }
 
-        let safeTitle = link.title.replacingOccurrences(of: "/", with: "-")
-        let filename = "\(safeTitle).\(link.format.fileExtension)"
+        let safeTitle = link.title
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: "\\", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .replacingOccurrences(of: "..", with: "_")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseName = safeTitle.isEmpty ? "work-\(link.workID)" : safeTitle
+        let filename = "\(baseName).\(link.format.fileExtension)"
 
         return AO3WorkDownload(
             workID: link.workID,

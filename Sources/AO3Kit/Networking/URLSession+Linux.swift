@@ -13,7 +13,7 @@ import Synchronization
 internal extension URLSession {
     /// Async/await shim for `URLSession.data(for:)` on Linux (`FoundationNetworking`).
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-        let taskBox = Mutex<URLSessionDataTask?>(nil)
+        let state = Mutex<(task: URLSessionDataTask?, isCancelled: Bool)>((nil, false))
 
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -26,11 +26,22 @@ internal extension URLSession {
                         continuation.resume(throwing: URLError(.unknown))
                     }
                 }
-                taskBox.withLock { $0 = task }
-                task.resume()
+                let alreadyCancelled = state.withLock { box -> Bool in
+                    box.task = task
+                    return box.isCancelled
+                }
+                if alreadyCancelled {
+                    task.cancel()
+                } else {
+                    task.resume()
+                }
             }
         } onCancel: {
-            taskBox.withLock { $0?.cancel() }
+            let taskToCancel = state.withLock { box -> URLSessionDataTask? in
+                box.isCancelled = true
+                return box.task
+            }
+            taskToCancel?.cancel()
         }
     }
 

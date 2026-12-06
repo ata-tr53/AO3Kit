@@ -442,7 +442,11 @@ public final class AO3Client: Sendable {
             if includeXHRHeaders {
                 headers["X-Requested-With"] = "XMLHttpRequest"
                 headers["X-CSRF-Token"] = token
-                headers["Origin"] = "https://archiveofourown.org"
+                if let scheme = url.scheme, let host = url.host {
+                    headers["Origin"] = "\(scheme)://\(host)"
+                } else {
+                    headers["Origin"] = "https://archiveofourown.org"
+                }
             }
             
             do {
@@ -453,7 +457,7 @@ public final class AO3Client: Sendable {
                     additionalHeaders: headers
                 )
                 
-                if !isRetry && responseHTML.contains("Authenticity token") {
+                if !isRetry && responseHTML.contains("flash error") && responseHTML.contains("Authenticity token") {
                     continue
                 }
                 return responseHTML
@@ -636,7 +640,7 @@ public final class AO3Client: Sendable {
         return html
     }
     
-    private func executeNetworkCall(request: URLRequest, maxRetries: Int) async throws -> Data {
+    internal func executeNetworkCall(request: URLRequest, maxRetries: Int) async throws -> Data {
         var attempt = 0
         
         if cullRequestsOnOutage {
@@ -662,14 +666,13 @@ public final class AO3Client: Sendable {
                     throw URLError(.badServerResponse)
                 }
                 
-                if httpResponse.statusCode == 429 {
-                    if let retryAfterString = httpResponse.value(forHTTPHeaderField: "Retry-After"),
-                       let retrySeconds = TimeInterval(retryAfterString) {
-                        Logger.network.warning("429 Too Many Requests. AO3 requested backoff of \(retrySeconds)s.")
-                        
+                if httpResponse.statusCode == 429 || httpResponse.statusCode == 503 {
+                    let retrySeconds = Self.parseRetryAfter(from: httpResponse)
+                    if let retrySeconds {
+                        Logger.network.warning("HTTP \(httpResponse.statusCode). AO3 requested backoff of \(retrySeconds)s.")
                         await AO3RateLimiter.shared.imposePenalty(seconds: retrySeconds)
                     }
-                    throw Self.httpStatusError(429)
+                    throw Self.httpStatusError(httpResponse.statusCode, retryAfter: retrySeconds)
                 }
                 
                 if !(200...299).contains(httpResponse.statusCode) {
@@ -686,7 +689,7 @@ public final class AO3Client: Sendable {
                 }
                 
                 if shouldRetry(for: error, request: request, currentAttempt: attempt, maxRetries: maxRetries) {
-                    let baseDelay = Double(1 << min(attempt, 30)) // 2, 4, 8 seconds
+                    let baseDelay = Double(1 << min(attempt, 30)) // 2, 4 seconds for default maxRetries = 3
                     let jitter = Double.random(in: 0...1.0)
                     let totalDelay = baseDelay + jitter
                     let backoffDelay = UInt64(totalDelay * 1_000_000_000)
@@ -725,32 +728,56 @@ public final class AO3Client: Sendable {
         return false
     }
 
-    private static let httpStatusCodeUserInfoKey = "AO3HTTPStatusCode"
-
-    private static func httpStatusError(_ statusCode: Int) -> URLError {
-        let userInfo: [String: Any] = [httpStatusCodeUserInfoKey: statusCode]
-        #if canImport(Darwin)
-        return URLError(URLError.Code(rawValue: statusCode), userInfo: userInfo)
-        #else
-        return URLError(URLError.Code(rawValue: statusCode) ?? .badServerResponse, userInfo: userInfo)
-        #endif
+    private static func parseRetryAfter(from response: HTTPURLResponse) -> TimeInterval? {
+        guard let raw = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else {
+            return nil
+        }
+        if let seconds = TimeInterval(raw), seconds.isFinite, seconds > 0 {
+            return seconds
+        }
+        if let date = DateFormatter.httpDateFormatter.date(from: raw) {
+            let delta = date.timeIntervalSinceNow
+            return delta > 0 ? delta : nil
+        }
+        return nil
     }
 
-    private static func httpStatusCode(from error: Error) -> Int? {
-        guard let urlError = error as? URLError else { return nil }
-        if let stored = urlError.errorUserInfo[httpStatusCodeUserInfoKey] as? Int {
-            return stored
+    private static func httpStatusError(_ statusCode: Int, retryAfter: TimeInterval? = nil) -> AO3ClientError {
+        switch statusCode {
+        case 403: return .forbidden
+        case 404: return .notFound
+        case 429: return .rateLimited(retryAfter: retryAfter)
+        default: return .httpStatus(statusCode)
         }
-        return urlError.code.rawValue > 0 ? urlError.code.rawValue : nil
+    }
+
+    internal static func httpStatusCode(from error: Error) -> Int? {
+        if let clientError = error as? AO3ClientError {
+            switch clientError {
+            case .forbidden: return 403
+            case .notFound: return 404
+            case .rateLimited: return 429
+            case .httpStatus(let code): return code
+            default: return nil
+            }
+        }
+        if let urlError = error as? URLError, urlError.code.rawValue > 0 {
+            return urlError.code.rawValue
+        }
+        return nil
     }
 
     private static func isTransientError(_ error: Error) -> Bool {
-        if let clientError = error as? AO3ClientError, clientError == .systemOutage {
-            return true
-        }
-        if let statusCode = httpStatusCode(from: error),
-           statusCode == 429 || (500...599).contains(statusCode) {
-            return true
+        if let clientError = error as? AO3ClientError {
+            switch clientError {
+            case .systemOutage, .rateLimited:
+                return true
+            case .httpStatus(let code) where (500...599).contains(code):
+                return true
+            default:
+                return false
+            }
         }
         if let urlError = error as? URLError {
             switch urlError.code {
