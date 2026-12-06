@@ -46,7 +46,7 @@ public extension AO3Parser {
         
         let bookmarkDate = DateFormatter.ao3BlurbDateFormatter.date(from: userModule?.firstText("p.datetime") ?? "") ?? Date()
         let notes = extractText(from: try userModule?.select("blockquote.notes").first())
-        let status = try parseBookmarkStatuses(in: element)
+        let (visibility, isRec) = try parseBookmarkFlags(in: element)
         let customTags = userModule?.texts("ul.meta.tags a.tag") ?? []
         let collections = userModule.map { parseCollectionLinks(in: $0, selector: "ul.meta.collections a") } ?? []
         
@@ -56,7 +56,8 @@ public extension AO3Parser {
             user: user,
             tags: customTags,
             bookmarkDate: bookmarkDate,
-            status: status,
+            visibility: visibility,
+            isRec: isRec,
             collections: collections,
             notes: notes
         )
@@ -71,29 +72,37 @@ public extension AO3Parser {
             
             let bookmarkDate = DateFormatter.ao3BlurbDateFormatter.date(from: element.firstText("p.datetime") ?? "") ?? Date()
             let notes = extractText(from: try element.select("blockquote.userstuff").first())
-            let status = try parseBookmarkStatuses(in: element)
+            let (visibility, isRec) = try parseBookmarkFlags(in: element)
             let collections = parseCollectionLinks(in: element, selector: "h6:contains(Bookmark Collections:) + ul.meta a")
             
             return AO3BookmarkPreview(
                 user: user,
                 bookmarkDate: bookmarkDate,
-                status: status,
+                visibility: visibility,
+                isRec: isRec,
                 collections: collections,
                 notes: notes
             )
         }
     }
     
-    private static func parseBookmarkStatuses(in element: Element) throws -> [AO3BookmarkStatus] {
-        var status: [AO3BookmarkStatus] = []
+    private static func parseBookmarkFlags(in element: Element) throws -> (visibility: AO3BookmarkVisibility, isRec: Bool) {
+        var visibility: AO3BookmarkVisibility = .public
+        var isRec = false
         for span in try element.select("p.status span").array() {
             let className = try span.className()
-            if className.contains("public") { status.append(.public) }
-            else if className.contains("private") { status.append(.private) }
-            else if className.contains("rec") { status.append(.rec) }
-            else if className.contains("hidden") { status.append(.hidden) }
+            if className.contains("hidden") {
+                visibility = .hidden
+            } else if className.contains("private") {
+                visibility = .private
+            } else if className.contains("public") {
+                visibility = .public
+            }
+            if className.contains("rec") {
+                isRec = true
+            }
         }
-        return status.isEmpty ? [.public] : status
+        return (visibility, isRec)
     }
 
     // MARK: - Single Bookmark & Form Context Parsers

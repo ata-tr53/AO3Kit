@@ -13,10 +13,43 @@ public struct AO3BookmarkPreview: Identifiable, Sendable, Codable, AO3Response {
     
     public var user: AO3AuthorLink
     public var bookmarkDate: Date
-    public var status: [AO3BookmarkStatus]
+    public var visibility: AO3BookmarkVisibility
+    public var isRec: Bool
     public var collections: [AO3CollectionLink]
     
     public var notes: String?
     
+    @available(*, deprecated, message: "Use visibility and isRec instead.")
+    public var status: [AO3BookmarkStatus] {
+        var result: [AO3BookmarkStatus] = []
+        switch visibility {
+        case .public: result.append(.public)
+        case .private: result.append(.private)
+        case .hidden: result.append(.hidden)
+        }
+        if isRec {
+            result.append(.rec)
+        }
+        return result
+    }
+    
     public static var responseType: ResponseType { return .bookmark }
+
+    public init(
+        id: UUID = UUID(),
+        user: AO3AuthorLink,
+        bookmarkDate: Date,
+        visibility: AO3BookmarkVisibility = .public,
+        isRec: Bool = false,
+        collections: [AO3CollectionLink] = [],
+        notes: String? = nil
+    ) {
+        self.id = id
+        self.user = user
+        self.bookmarkDate = bookmarkDate
+        self.visibility = visibility
+        self.isRec = isRec
+        self.collections = collections
+        self.notes = notes
+    }
 }
