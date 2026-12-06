@@ -54,13 +54,13 @@ public extension AO3Parser {
             if let chapterHTML {
                 sortedChapters = parseChaptersNavigate(html: chapterHTML, workID: workID)
             } else {
-                let chapterMap = extractChapters(from: html, forWorkID: workID)
-                if chapterMap.isEmpty {
+                let extractedChapters = extractChapters(from: html, forWorkID: workID)
+                if extractedChapters.isEmpty {
                     let chapterID: Int? = if case let .chapter(id) = route { id } else { nil }
                     sortedChapters.append(AO3ChapterLink(id: chapterID ?? 1, index: 1, name: displayName, releaseDate: publishDate))
                 } else {
-                    for (index, id) in chapterMap.keys.sorted().enumerated() {
-                        sortedChapters.append(AO3ChapterLink(id: id, index: index + 1, name: chapterMap[id] ?? "Chapter \(index + 1)", releaseDate: nil))
+                    for (index, chapter) in extractedChapters.enumerated() {
+                        sortedChapters.append(AO3ChapterLink(id: chapter.id, index: index + 1, name: chapter.title, releaseDate: nil))
                     }
                 }
             }

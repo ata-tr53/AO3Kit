@@ -11,7 +11,7 @@ import Foundation
 import OSLog
 #endif
 
-public struct AO3Parser {
+public enum AO3Parser {
     
     /// Parses an HTML string into a SwiftSoup Document, runs `body`, and guarantees `doc.empty()` (wrapped in an autoreleasepool on Apple platforms).
     internal static func withDocument<T>(html: String, _ body: (Document) throws -> T) throws -> T {
@@ -28,16 +28,31 @@ public struct AO3Parser {
         #endif
     }
     
-    /// Selects all matching elements in `html` and maps each element with `transform`, skipping individual failures.
+    /// Selects all matching elements in `html` and maps each element with `transform`, guarding against silent total parse failures.
     internal static func parseElements<T>(
         html: String,
         selector: String,
         transform: (Element) throws -> T?
     ) throws -> [T] {
         try withDocument(html: html) { doc in
-            try doc.select(selector).array().compactMap { element in
+            let matched = try doc.select(selector).array()
+            if matched.isEmpty {
+                if try doc.select("#main").isEmpty() {
+                    throw AO3ClientError.invalidData
+                }
+                return []
+            }
+            let results = matched.compactMap { element in
                 try? transform(element)
             }
+            if results.isEmpty {
+                Logger.parser.error("All \(matched.count) matched elements failed to parse for selector '\(selector)'")
+                throw AO3ClientError.invalidData
+            }
+            if results.count < matched.count {
+                Logger.parser.warning("Dropped \(matched.count - results.count) of \(matched.count) items for selector '\(selector)'")
+            }
+            return results
         }
     }
     
@@ -49,7 +64,14 @@ public struct AO3Parser {
               !src.isEmpty else { return nil }
         
         let alt = (try? imgElement.attr("alt")) ?? ""
-        let fullURL = src.hasPrefix("http") ? src : "https://archiveofourown.org\(src)"
+        let fullURL: String
+        if src.hasPrefix("http://") || src.hasPrefix("https://") {
+            fullURL = src
+        } else if src.hasPrefix("//") {
+            fullURL = "https:\(src)"
+        } else {
+            fullURL = "https://archiveofourown.org\(src)"
+        }
         return AO3Image(description: alt.isEmpty ? nil : alt, source: fullURL)
     }
     
@@ -99,9 +121,20 @@ public struct AO3Parser {
                   let seriesID = Int(idString),
                   let name = try? el.text() else { return nil }
             
-            let parentText = el.parent()?.ownText() ?? ""
-            let partIndex = parentText.components(separatedBy: .whitespaces).compactMap(Int.init).first ?? 0
-            return AO3SeriesLink(id: seriesID, name: name, partIndex: partIndex > 0 ? partIndex : nil)
+            var partIndex: Int? = nil
+            if let parentFullText = try? el.parent()?.text(),
+               let matchRange = parentFullText.range(of: #"Part\s+(\d+)\s+of"#, options: .regularExpression) {
+                let matched = parentFullText[matchRange]
+                if let digitsRange = matched.range(of: #"\d+"#, options: .regularExpression) {
+                    partIndex = Int(matched[digitsRange])
+                }
+            }
+            if partIndex == nil {
+                let ownText = el.parent()?.ownText() ?? ""
+                let fallback = ownText.components(separatedBy: .whitespaces).compactMap(Int.init).first ?? 0
+                if fallback > 0 { partIndex = fallback }
+            }
+            return AO3SeriesLink(id: seriesID, name: name, partIndex: partIndex)
         }
     }
     
@@ -117,7 +150,17 @@ public struct AO3Parser {
     // MARK: - Pagination Parser
     
     internal static func parsePagination(html: String) throws -> (currentPage: Int, totalPages: Int) {
-        try withDocument(html: html) { doc in
+        guard html.contains("pagination") else {
+            return (1, 1)
+        }
+        let targetHTML: String
+        if let olStart = html.range(of: #"<ol[^>]*class="[^"]*\bpagination\b[^"]*"[^>]*>"#, options: .regularExpression),
+           let olEnd = html.range(of: "</ol>", range: olStart.upperBound..<html.endIndex) {
+            targetHTML = String(html[olStart.lowerBound..<olEnd.upperBound])
+        } else {
+            targetHTML = html
+        }
+        return try withDocument(html: targetHTML) { doc in
             guard let paginationList = try doc.select("ol.pagination").first() else {
                 return (1, 1)
             }
@@ -195,14 +238,8 @@ public struct AO3Parser {
     static func extractWorkSkinCSS(from doc: Document) -> String? {
         do {
             let styles = try doc.select("style").array()
-            
-            for style in styles {
-                let css = style.data()
-                
-                if css.contains("#workskin") {
-                    return css
-                }
-            }
+            let workSkinBlocks = styles.map { $0.data() }.filter { $0.contains("#workskin") }
+            return workSkinBlocks.isEmpty ? nil : workSkinBlocks.joined(separator: "\n")
         } catch {
             Logger.parser.error("⚠️ Failed to extract work skin CSS: \(error)")
         }
@@ -211,15 +248,16 @@ public struct AO3Parser {
     
     // MARK: - Extract Chapters
     
-    internal static func extractChapters(from html: String, forWorkID workID: Int) -> [Int: String] {
+    internal static func extractChapters(from html: String, forWorkID workID: Int) -> [(id: Int, title: String)] {
         (try? withDocument(html: html) { doc in
-            var chapters: [Int: String] = [:]
+            var chapters: [(id: Int, title: String)] = []
             
             if let chapterSelect = try doc.select("select#selected_id, select[name='selected_id']").first() {
                 let options = try chapterSelect.select("option").array()
                 for (index, option) in options.enumerated() {
                     if let chapterID = Int(try option.attr("value")) {
-                        chapters[chapterID] = cleanChapterTitle(try option.text(), fallbackIndex: index + 1)
+                        let title = cleanChapterTitle(try option.text(), fallbackIndex: index + 1)
+                        chapters.append((id: chapterID, title: title))
                     }
                 }
             }
@@ -227,17 +265,17 @@ public struct AO3Parser {
             if chapters.isEmpty,
                let regex = try? NSRegularExpression(pattern: "/works/\(workID)/chapters/(\\d+)") {
                 let nsRange = NSRange(html.startIndex..., in: html)
-                let foundIDs = Set(regex.matches(in: html, range: nsRange).compactMap { match -> Int? in
-                    guard let range = Range(match.range(at: 1), in: html) else { return nil }
-                    return Int(html[range])
-                })
-                for (index, chapterID) in foundIDs.sorted().enumerated() {
-                    chapters[chapterID] = "Chapter \(index + 1)"
+                var seen: Set<Int> = []
+                for match in regex.matches(in: html, range: nsRange) {
+                    guard let range = Range(match.range(at: 1), in: html),
+                          let chapterID = Int(html[range]),
+                          seen.insert(chapterID).inserted else { continue }
+                    chapters.append((id: chapterID, title: "Chapter \(chapters.count + 1)"))
                 }
             }
             
             return chapters
-        }) ?? [:]
+        }) ?? []
     }
     
     // MARK: - CSRF Token Parser
