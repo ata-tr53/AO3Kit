@@ -445,6 +445,6 @@ public actor AO3Cache {
     }
     
     private static func computeSafeFileName(for key: String) -> String {
-        key.ao3CacheKeySafe.ao3BoundedCacheFileName
+        key.ao3DiskFileName
     }
 }

@@ -151,6 +151,6 @@ public actor AO3ImageStore {
     }
     
     private func safeFileName(for key: String) -> String {
-        key.ao3CacheKeySafe.ao3BoundedCacheFileName
+        key.ao3DiskFileName
     }
 }

@@ -800,16 +800,15 @@ extension AO3Endpoint: AO3Cachable {
 // MARK: - Cache Key Formatting Helpers
 
 internal extension String {
-    /// Sanitizes arbitrary path/tag/username strings into readable, cross-platform filesystem-safe key segments.
+    /// Sanitizes arbitrary path/tag/username strings into injective, readable, cross-platform filesystem-safe key segments.
+    /// Spaces (`~20`) and literal tildes (`~7E`) are hex-escaped so distinct inputs never collide.
     var ao3CacheKeySafe: String {
         var result = ""
         result.reserveCapacity(count)
         for scalar in unicodeScalars {
             switch scalar {
-            case "a"..."z", "A"..."Z", "0"..."9", "_", "-", ".", "~", "=", "&":
+            case "a"..."z", "A"..."Z", "0"..."9", "_", "-", ".", "=", "&":
                 result.unicodeScalars.append(scalar)
-            case " ":
-                result.append("_")
             default:
                 let bytes = String(scalar).utf8
                 for byte in bytes {
@@ -820,17 +819,27 @@ internal extension String {
                 }
             }
         }
-        // Avoid path-traversal segments like ".."
+        // Avoid path-traversal segments like ".." (safe because literal "~" is already escaped to "~7E").
         return result.replacingOccurrences(of: "..", with: "~2E~2E")
     }
 
     /// Ensures cache keys stay safely within OS filename limits (255 bytes on APFS/ext4) without CryptoKit.
-    /// Keeps short keys completely readable; appends a deterministic 64-bit FNV-1a hex suffix only if over 180 chars.
+    /// Keeps short keys completely readable; appends a deterministic 64-bit FNV-1a hex suffix only if over 180 bytes.
     var ao3BoundedCacheFileName: String {
         guard utf8.count > 180 else { return self }
         let prefix = String(self.prefix(160))
-        let hashHex = String(self.ao3FNV1a64, radix: 16, uppercase: false)
-        return "\(prefix)-\(hashHex)"
+        return "\(prefix)~h\(self.ao3FNV1a64Hex)"
+    }
+
+    /// Produces a disk filename that is both length-bounded and collision-free on case-insensitive filesystems (e.g. APFS).
+    /// All-lowercase keys under 180 bytes stay unchanged; keys containing uppercase letters or exceeding 180 bytes
+    /// are lowercased and suffixed with `~h<fnv1a64>` computed from the original case-sensitive key.
+    var ao3DiskFileName: String {
+        let safe = self.ao3CacheKeySafe
+        let hasUppercase = safe.unicodeScalars.contains { $0 >= "A" && $0 <= "Z" }
+        guard hasUppercase || safe.utf8.count > 180 else { return safe }
+        let prefix = String(safe.prefix(160)).lowercased()
+        return "\(prefix)~h\(self.ao3FNV1a64Hex)"
     }
 
     /// Deterministic 64-bit FNV-1a hash (pure Swift, zero external dependencies).
@@ -841,6 +850,13 @@ internal extension String {
             hash &*= 0x100000001b3
         }
         return hash
+    }
+
+    /// Zero-padded 16-character lowercase hex representation of `ao3FNV1a64`.
+    var ao3FNV1a64Hex: String {
+        let raw = String(self.ao3FNV1a64, radix: 16, uppercase: false)
+        if raw.count >= 16 { return raw }
+        return String(repeating: "0", count: 16 - raw.count) + raw
     }
 }
 
