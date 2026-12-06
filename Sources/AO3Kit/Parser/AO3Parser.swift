@@ -182,13 +182,46 @@ public enum AO3Parser {
     
     // MARK: - HTML Extraction Helpers
     
+    private static let lineBreakSentinel = "\u{E000}"
+
     internal static func extractText(from element: Element?) -> String? {
         guard let element = element else { return nil }
-        let paragraphs = try? element.select("p").array().compactMap { try? $0.text() }
-        if let paragraphs = paragraphs, !paragraphs.isEmpty {
+        let workingElement = (element.copy() as? Element) ?? element
+        if let lineBreaks = try? workingElement.select("br").array() {
+            for br in lineBreaks {
+                try? br.replaceWith(TextNode(Self.lineBreakSentinel, ""))
+            }
+        }
+        
+        let normalizeLineBreaks: (String) -> String = { raw in
+            raw
+                .components(separatedBy: Self.lineBreakSentinel)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        
+        let paragraphs = (try? workingElement.select("p").array().compactMap { paragraph -> String? in
+            guard let text = try? paragraph.text() else { return nil }
+            let cleaned = normalizeLineBreaks(text)
+            return cleaned.isEmpty ? nil : cleaned
+        }) ?? []
+        if !paragraphs.isEmpty {
             return paragraphs.joined(separator: "\n\n")
         }
-        return try? element.text()
+        
+        let listItems = (try? workingElement.select("li").array().compactMap { item -> String? in
+            guard let text = try? item.text() else { return nil }
+            let cleaned = normalizeLineBreaks(text)
+            return cleaned.isEmpty ? nil : cleaned
+        }) ?? []
+        if !listItems.isEmpty {
+            return listItems.joined(separator: "\n")
+        }
+        
+        guard let rawText = try? workingElement.text() else { return nil }
+        let cleaned = normalizeLineBreaks(rawText)
+        return cleaned.isEmpty ? nil : cleaned
     }
     
     internal static func parseInt(_ string: String?) -> Int? {
