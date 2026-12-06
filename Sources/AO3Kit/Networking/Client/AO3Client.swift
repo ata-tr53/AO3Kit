@@ -301,7 +301,10 @@ public final class AO3Client: Sendable {
             try? await cache.set(result, for: cacheID, manualKey: manualKey)
             return result
         } catch {
-            if fallbackStrategy == .useCache, let staleFallbackData {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                throw error
+            }
+            if fallbackStrategy == .useCache, let staleFallbackData, Self.isTransientError(error) {
                 return staleFallbackData
             }
             throw error
@@ -400,7 +403,10 @@ public final class AO3Client: Sendable {
             try? await cache.set(result, for: cacheID, manualKey: manualKey)
             return result
         } catch {
-            if fallbackStrategy == .useCache, let staleFallbackData {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                throw error
+            }
+            if fallbackStrategy == .useCache, let staleFallbackData, Self.isTransientError(error) {
                 progressHandler?(1, 1)
                 return staleFallbackData
             }
@@ -564,7 +570,10 @@ public final class AO3Client: Sendable {
             try? await cache.set(result, for: cacheID, manualKey: manualKey)
             return result
         } catch {
-            if fallbackStrategy == .useCache, let staleData = staleFallbackData {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                throw error
+            }
+            if fallbackStrategy == .useCache, let staleData = staleFallbackData, Self.isTransientError(error) {
                 return staleData
             }
             throw error
@@ -733,6 +742,25 @@ public final class AO3Client: Sendable {
             return stored
         }
         return urlError.code.rawValue > 0 ? urlError.code.rawValue : nil
+    }
+
+    private static func isTransientError(_ error: Error) -> Bool {
+        if let clientError = error as? AO3ClientError, clientError == .systemOutage {
+            return true
+        }
+        if let statusCode = httpStatusCode(from: error),
+           statusCode == 429 || (500...599).contains(statusCode) {
+            return true
+        }
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet, .timedOut, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost:
+                return true
+            default:
+                return false
+            }
+        }
+        return false
     }
 
 

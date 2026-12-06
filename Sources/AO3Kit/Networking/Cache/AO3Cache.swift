@@ -109,7 +109,7 @@ public actor AO3Cache {
             let diskEntry = DiskEntry(expirationDate: expiration, payload: payload)
             let fileURL = diskCacheURL.appendingPathComponent(safeName)
             let entryData = try JSONEncoder().encode(diskEntry)
-            try? entryData.write(to: fileURL)
+            try? entryData.write(to: fileURL, options: Self.diskWriteOptions)
             
             enforceDiskLimit()
         }
@@ -403,7 +403,7 @@ public actor AO3Cache {
                    let diskEntry = try? JSONDecoder().decode(DiskEntry.self, from: entryData) {
                     let expiredEntry = DiskEntry(expirationDate: .distantPast, payload: diskEntry.payload)
                     if let updatedData = try? JSONEncoder().encode(expiredEntry) {
-                        try? updatedData.write(to: fileURL)
+                        try? updatedData.write(to: fileURL, options: Self.diskWriteOptions)
                     }
                 }
             }
@@ -429,7 +429,15 @@ public actor AO3Cache {
     
     private func persistIndexIfNeeded() {
         guard usesDisk else { return }
-        try? JSONEncoder().encode(trackedKeys).write(to: indexURL)
+        try? JSONEncoder().encode(trackedKeys).write(to: indexURL, options: Self.diskWriteOptions)
+    }
+    
+    private static var diskWriteOptions: Data.WritingOptions {
+        #if os(iOS) || os(watchOS) || os(tvOS) || os(visionOS)
+        return [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        #else
+        return [.atomic]
+        #endif
     }
     
     private func safeFileName(for key: String) -> String {

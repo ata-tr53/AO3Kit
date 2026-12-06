@@ -35,7 +35,7 @@ internal extension AO3Client {
         )
         
         if responseHTML.contains("Successfully logged in") || responseHTML.contains("Hi, \(username)!") {
-            await self.cache.invalidate(for: .home)
+            await self.cache.clearAll()
             self.cachedUsername = username
             return true
         } else if responseHTML.contains("Invalid user name or password") {
@@ -47,22 +47,34 @@ internal extension AO3Client {
 
     /// Performs a server-side logout (`DELETE /users/logout`) and clears local session cookies and caches.
     func logoutFromServer() async throws {
-        defer { logout() }
-
-        guard isLoggedIn else { return }
+        guard isLoggedIn else {
+            clearLocalSessionState()
+            await cache.clearAll()
+            return
+        }
         guard let logoutURL = AO3Endpoint.usersCollection(.logout).url(),
               let homeURL = AO3Endpoint.home.url() else {
+            clearLocalSessionState()
+            await cache.clearAll()
             throw AO3ClientError.invalidURL
         }
 
-        _ = try await performAuthenticatedFormPost(
-            url: logoutURL,
-            tokenFallbackURL: homeURL
-        ) { csrfToken in
-            [
-                URLQueryItem(name: "_method", value: "delete"),
-                URLQueryItem(name: "authenticity_token", value: csrfToken)
-            ]
+        do {
+            _ = try await performAuthenticatedFormPost(
+                url: logoutURL,
+                tokenFallbackURL: homeURL
+            ) { csrfToken in
+                [
+                    URLQueryItem(name: "_method", value: "delete"),
+                    URLQueryItem(name: "authenticity_token", value: csrfToken)
+                ]
+            }
+            clearLocalSessionState()
+            await cache.clearAll()
+        } catch {
+            clearLocalSessionState()
+            await cache.clearAll()
+            throw error
         }
     }
     

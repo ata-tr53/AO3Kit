@@ -15,23 +15,30 @@ internal extension AO3Client {
     
     // MARK: - Session Management
     
-    /// Synchronously checks local cookie storage to determine if an active session exists.
+    /// Synchronously checks local session state and cookie storage to determine if an active session exists.
     var isLoggedIn: Bool {
+        if cachedUsername != nil {
+            return true
+        }
         guard let url = URL(string: "https://archiveofourown.org"),
               let cookies = session.configuration.httpCookieStorage?.cookies(for: url) else {
             return false
         }
         
-        return cookies.contains { $0.name == "_otwarchive_session" || $0.name == "user_credentials" }
+        return cookies.contains { $0.name == "user_credentials" }
     }
     
-    /// Destroys the current user session by deleting AO3 authentication cookies.
+    /// Destroys the current user session by deleting AO3 authentication cookies and clearing cached pages.
     func logout() {
+        clearLocalSessionState()
+        Task {
+            await cache.clearAll()
+        }
+    }
+
+    internal func clearLocalSessionState() {
         cachedCSRFToken = nil
         cachedUsername = nil
-        Task {
-            await cache.invalidate(for: .home)
-        }
         
         guard let url = URL(string: "https://archiveofourown.org"),
               let cookieStorage = session.configuration.httpCookieStorage,
