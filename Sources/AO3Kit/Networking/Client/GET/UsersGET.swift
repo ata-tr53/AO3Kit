@@ -51,7 +51,7 @@ internal extension AO3Client {
     func fetchAllUserHistory(
         for username: String,
         showMarkedForLater: Bool = false,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3HistoryFicPreview] {
@@ -83,7 +83,7 @@ internal extension AO3Client {
     
     func fetchAllUserSeries(
         for username: String,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3SeriesPreview] {

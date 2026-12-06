@@ -89,7 +89,7 @@ public struct AO3WorksAPI: Sendable {
     
     public func all(
         from source: AO3WorkSource,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3FicPreview] {
@@ -119,7 +119,7 @@ public struct AO3WorksAPI: Sendable {
     
     public func allComments(
         for target: AO3CommentTarget,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3ChapterCommentThread] {
@@ -288,7 +288,7 @@ public struct AO3WorksAPI: Sendable {
 
     public func allComments<Target: AO3Commentable>(
         for target: Target,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3ChapterCommentThread] {
@@ -391,7 +391,7 @@ public struct AO3WorksAPI: Sendable {
 
     public func allUnreviewedComments(
         for workID: Int,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3ChapterCommentThread] {
@@ -406,7 +406,7 @@ public struct AO3WorksAPI: Sendable {
 
     public func allUnreviewedComments<Fic: AO3FicModel>(
         for fic: Fic,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3ChapterCommentThread] {

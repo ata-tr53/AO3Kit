@@ -96,7 +96,7 @@ internal extension AO3Client {
     }
 
     func fetchAllUnassignedFandoms(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3FandomEntry] {

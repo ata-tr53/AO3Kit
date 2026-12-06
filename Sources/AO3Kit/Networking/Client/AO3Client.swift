@@ -178,11 +178,12 @@ public final class AO3Client: Sendable {
     
     internal func fetchAll<T: Codable & Sendable & AO3Response>(
         for url: URL,
-        maxPages: Int?,
+        maxPages: AO3PageLimit = .pages(10),
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil,
         parser: (String) throws -> [T]
     ) async throws -> [T] {
-        guard maxPages == nil || ((maxPages ?? 1) > 0) else {
+        let pageLimit = maxPages.pageCount
+        guard pageLimit == nil || ((pageLimit ?? 1) > 0) else {
             throw AO3ClientError.invalidEndpoint
         }
         
@@ -196,13 +197,13 @@ public final class AO3Client: Sendable {
             totalPages = result.totalPages
             
             let effectiveTotal = {
-                if let maxPages {
-                    return min(totalPages, maxPages)
+                if let pageLimit {
+                    return min(totalPages, pageLimit)
                 } else { return totalPages }
             }()
             progressHandler?(currentPage, effectiveTotal)
             
-            if let max = maxPages, currentPage >= max {
+            if let max = pageLimit, currentPage >= max {
                 break
             }
             
@@ -314,19 +315,19 @@ public final class AO3Client: Sendable {
     @inline(__always)
     internal func fetchAllItems<T: Codable & Sendable & AO3Response>(
         url: URL?,
-        maxPages: Int?,
+        maxPages: AO3PageLimit = .pages(10),
         progressHandler: (@Sendable (Int, Int) -> Void)?,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) throws -> [T]
     ) async throws -> [T] {
-        guard maxPages == nil || ((maxPages ?? 1) > 0) else {
+        guard maxPages.pageCount == nil || ((maxPages.pageCount ?? 1) > 0) else {
             throw AO3ClientError.invalidEndpoint
         }
         guard let validURL = url else { throw AO3ClientError.invalidURL }
 
         let dissected = AO3Client.dissect(url: validURL)
         let cacheID: AO3CacheID? = (dissected != .unknown) ? AO3CacheID(endpoint: dissected) : nil
-        let limitSuffix = maxPages != nil ? "fetchAll-limit-\(maxPages!)" : "fetchAll-unlimited"
+        let limitSuffix = maxPages.cacheKeySuffix
         let querySuffix = Self.filteredQueryCacheSuffix(for: validURL, dissected: dissected)
         let manualKey: String
         if cacheID != nil {
@@ -349,19 +350,19 @@ public final class AO3Client: Sendable {
     @inline(__always)
     internal func fetchAllItems<T: Codable & Sendable & AO3Response>(
         endpoint: AO3Endpoint,
-        maxPages: Int?,
+        maxPages: AO3PageLimit = .pages(10),
         progressHandler: (@Sendable (Int, Int) -> Void)?,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) throws -> [T]
     ) async throws -> [T] {
-        guard maxPages == nil || ((maxPages ?? 1) > 0) else {
+        guard maxPages.pageCount == nil || ((maxPages.pageCount ?? 1) > 0) else {
             throw AO3ClientError.invalidEndpoint
         }
         guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidEndpoint
         }
 
-        let limitSuffix = maxPages != nil ? "fetchAll-limit-\(maxPages!)" : "fetchAll-unlimited"
+        let limitSuffix = maxPages.cacheKeySuffix
         return try await fetchAllItems(
             url: url,
             cacheID: AO3CacheID(endpoint: endpoint),
@@ -377,7 +378,7 @@ public final class AO3Client: Sendable {
         url validURL: URL,
         cacheID: AO3CacheID?,
         manualKey: String,
-        maxPages: Int?,
+        maxPages: AO3PageLimit,
         progressHandler: (@Sendable (Int, Int) -> Void)?,
         fallbackStrategy: AO3CacheFallbackStrategy,
         parser: @Sendable @escaping (String) throws -> [T]

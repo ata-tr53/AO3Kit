@@ -35,7 +35,7 @@ public struct AO3SearchAPI: Sendable {
     
     public func allWorks(
         filter: AO3WorkSearchFilter,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3FicPreview] {
@@ -65,7 +65,7 @@ public struct AO3SearchAPI: Sendable {
     
     public func allBookmarks(
         filter: AO3BookmarkSearchFilter,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3FicBookmark] {
@@ -95,7 +95,7 @@ public struct AO3SearchAPI: Sendable {
     
     public func allTags(
         filter: AO3TagSearchFilter,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3TagSearchResult] {
@@ -125,7 +125,7 @@ public struct AO3SearchAPI: Sendable {
     
     public func allPeople(
         filter: AO3PeopleSearchFilter,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3PersonSearchResult] {

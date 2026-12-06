@@ -35,7 +35,7 @@ public struct AO3CollectionsAPI: Sendable {
     
     public func allSubcollections(
         for collectionID: String,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionPreview] {
@@ -50,7 +50,7 @@ public struct AO3CollectionsAPI: Sendable {
     
     public func allSubcollections<Collection: AO3CollectionModel>(
         for collection: Collection,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionPreview] {
@@ -72,7 +72,7 @@ public struct AO3CollectionsAPI: Sendable {
     }
 
     public func allBrowse(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionPreview] {
@@ -100,7 +100,7 @@ public struct AO3CollectionsAPI: Sendable {
 
     public func allOpenChallenges(
         kind: AO3ChallengeKind = .all,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionPreview] {
@@ -178,7 +178,7 @@ public struct AO3CollectionsAPI: Sendable {
 
     public func allPeople(
         in collectionID: String,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3PersonSearchResult] {
@@ -193,7 +193,7 @@ public struct AO3CollectionsAPI: Sendable {
 
     public func allPeople<Collection: AO3CollectionModel>(
         in collection: Collection,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3PersonSearchResult] {
@@ -230,7 +230,7 @@ public struct AO3CollectionsAPI: Sendable {
 
     public func allRequests(
         in collectionID: String,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionPrompt] {
@@ -245,7 +245,7 @@ public struct AO3CollectionsAPI: Sendable {
 
     public func allRequests<Collection: AO3CollectionModel>(
         in collection: Collection,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionPrompt] {

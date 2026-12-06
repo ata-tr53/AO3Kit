@@ -38,7 +38,7 @@ public struct AO3UsersAPI: Sendable {
     
     public func allSeries(
         for username: String,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3SeriesPreview] {
@@ -47,7 +47,7 @@ public struct AO3UsersAPI: Sendable {
     
     public func allSeries<Author: AO3AuthorModel>(
         for author: Author,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3SeriesPreview] {
@@ -79,7 +79,7 @@ public struct AO3UsersAPI: Sendable {
     public func allPseudSeries(
         for username: String,
         pseud: String,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3SeriesPreview] {
@@ -94,7 +94,7 @@ public struct AO3UsersAPI: Sendable {
 
     public func allPseudSeries(
         for pseud: AO3AuthorPseudLink,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3SeriesPreview] {
@@ -132,7 +132,7 @@ public struct AO3UsersAPI: Sendable {
 
     public func allCollections(
         for username: String,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionPreview] {
@@ -147,7 +147,7 @@ public struct AO3UsersAPI: Sendable {
 
     public func allCollections<Author: AO3AuthorModel>(
         for author: Author,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionPreview] {

@@ -60,7 +60,7 @@ public struct AO3AccountAPI: Sendable {
     }
     
     public func allInbox(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3Notification] {
@@ -98,7 +98,7 @@ public struct AO3AccountAPI: Sendable {
     
     public func allHistory(
         showMarkedForLater: Bool = false,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3HistoryFicPreview] {
@@ -131,7 +131,7 @@ public struct AO3AccountAPI: Sendable {
     }
     
     public func allSubscriptions(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3Subscription] {
@@ -182,7 +182,7 @@ public struct AO3AccountAPI: Sendable {
     
     public func allModerationList(
         _ type: AO3ModerationListType,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3MutedBlockedLink] {
@@ -269,7 +269,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allPublicSkins(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3Skin] {
@@ -288,7 +288,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allUserSkins(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3Skin] {
@@ -382,7 +382,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allDrafts(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3FicPreview] {
@@ -410,7 +410,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allCollectedWorks(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3FicPreview] {
@@ -438,7 +438,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allCollections(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionPreview] {
@@ -542,7 +542,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allCollectionItems(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3CollectionItem] {
@@ -625,7 +625,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allSignups(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3ChallengeSignup] {
@@ -653,7 +653,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allAssignments(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3ChallengeAssignment] {
@@ -681,7 +681,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allClaims(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3ChallengeClaim] {
@@ -709,7 +709,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allTagSets(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3TagSetPreview] {
@@ -737,7 +737,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     public func allNominations(
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3TagSetNomination] {

@@ -25,7 +25,7 @@ public struct AO3BookmarksAPI: Sendable {
     /// Fetches all full fic bookmarks (`AO3FicBookmark`) from a user, collection, tag, or series.
     public func all(
         from source: AO3BookmarkSource,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3FicBookmark] {
@@ -61,7 +61,7 @@ public struct AO3BookmarksAPI: Sendable {
     /// Fetches all short bookmark previews (`AO3BookmarkPreview`) for a specific work.
     public func allWorkPreviews(
         forWorkID workID: Int,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3BookmarkPreview] {
@@ -76,7 +76,7 @@ public struct AO3BookmarksAPI: Sendable {
     /// Fetches all short bookmark previews (`AO3BookmarkPreview`) for a specific work.
     public func allWorkPreviews<Fic: AO3FicModel>(
         for work: Fic,
-        maxPages: Int? = nil,
+        maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> [AO3BookmarkPreview] {
