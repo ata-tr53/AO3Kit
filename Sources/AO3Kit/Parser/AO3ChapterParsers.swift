@@ -182,4 +182,33 @@ public extension AO3Parser {
         let full = "\(day) \(dateNum) \(month) \(year) \(time) \(tz)"
         return DateFormatter.ao3CommentDateFormatter.date(from: full) ?? Date()
     }
+
+    internal static func parseCommentIDFromResponse(html: String) throws -> Int? {
+        try withDocument(html: html) { doc in
+            if let commentEl = try doc.select("li.comment[id^='comment_']").last() {
+                let rawID = (try? commentEl.attr("id").replacingOccurrences(of: "comment_", with: "")) ?? ""
+                if let id = Int(rawID) { return id }
+            }
+            let selectors = [
+                "link[rel='canonical'][href*='/comments/']",
+                "a[href^='/comments/'][href$='/edit']",
+                "a[href*='#comment_']"
+            ]
+            for selector in selectors {
+                if let el = try doc.select(selector).first(),
+                   let href = try? el.attr("href") {
+                    if let hashRange = href.range(of: "#comment_") {
+                        let digits = href[hashRange.upperBound...].prefix(while: \.isNumber)
+                        if let id = Int(digits) { return id }
+                    }
+                    let parts = href.split(separator: "/")
+                    if let idx = parts.firstIndex(of: "comments"), idx + 1 < parts.count,
+                       let id = Int(parts[idx + 1]) {
+                        return id
+                    }
+                }
+            }
+            return nil
+        }
+    }
 }

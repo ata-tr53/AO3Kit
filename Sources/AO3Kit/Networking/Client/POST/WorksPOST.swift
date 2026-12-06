@@ -213,7 +213,7 @@ internal extension AO3Client {
         return try? AO3Parser.parseWorkIDFromResponse(html: responseHTML)
     }
 
-    func orphanWork(id workID: Int, useDefaultPseud: Bool = true) async throws {
+    func orphanWork(id workID: Int, useDefaultPseud: Bool) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard let newOrphanURL = AO3Endpoint.orphan(.new).url(),
               let postOrphanURL = AO3Endpoint.orphan(.index).url() else {

@@ -142,21 +142,22 @@ public struct AO3WorksAPI: Sendable {
     // MARK: Mutations
     
     @discardableResult
-    public func leaveKudos(for workID: Int) async throws -> Bool {
+    public func leaveKudos(for workID: Int) async throws -> AO3KudosResult {
         try await client.leaveKudos(for: workID)
     }
     
     @discardableResult
-    public func leaveKudos<Fic: AO3FicModel>(for work: Fic) async throws -> Bool {
+    public func leaveKudos<Fic: AO3FicModel>(for work: Fic) async throws -> AO3KudosResult {
         try await client.leaveKudos(for: work.id)
     }
     
+    @discardableResult
     public func postComment(
         content: String,
-        pseudName: String,
+        pseudName: String? = nil,
         chapterID: Int,
         replyToCommentID: Int? = nil
-    ) async throws {
+    ) async throws -> Int? {
         try await client.postComment(
             content: content,
             pseudName: pseudName,
@@ -165,15 +166,46 @@ public struct AO3WorksAPI: Sendable {
         )
     }
     
+    @discardableResult
     public func postComment(
         content: String,
-        pseudName: String,
+        pseud: AO3AuthorPseudLink,
+        chapterID: Int,
+        replyToCommentID: Int? = nil
+    ) async throws -> Int? {
+        try await client.postComment(
+            content: content,
+            pseudName: pseud.pseudName,
+            chapterID: chapterID,
+            replyToCommentID: replyToCommentID
+        )
+    }
+    
+    @discardableResult
+    public func postComment(
+        content: String,
+        pseudName: String? = nil,
         chapter link: AO3ChapterLink,
         replyToCommentID: Int? = nil
-    ) async throws {
+    ) async throws -> Int? {
         try await client.postComment(
             content: content,
             pseudName: pseudName,
+            chapterID: link.id,
+            replyToCommentID: replyToCommentID
+        )
+    }
+    
+    @discardableResult
+    public func postComment(
+        content: String,
+        pseud: AO3AuthorPseudLink,
+        chapter link: AO3ChapterLink,
+        replyToCommentID: Int? = nil
+    ) async throws -> Int? {
+        try await client.postComment(
+            content: content,
+            pseudName: pseud.pseudName,
             chapterID: link.id,
             replyToCommentID: replyToCommentID
         )
@@ -269,21 +301,32 @@ public struct AO3WorksAPI: Sendable {
         )
     }
 
+    @discardableResult
     public func postComment<Target: AO3Commentable>(
         on target: Target,
         content: String,
-        pseudName: String
-    ) async throws {
+        pseudName: String? = nil
+    ) async throws -> Int? {
         try await client.postComment(on: target, content: content, pseudName: pseudName)
     }
 
+    @discardableResult
+    public func postComment<Target: AO3Commentable>(
+        on target: Target,
+        content: String,
+        pseud: AO3AuthorPseudLink
+    ) async throws -> Int? {
+        try await client.postComment(on: target, content: content, pseudName: pseud.pseudName)
+    }
+
+    @discardableResult
     public func postGuestComment(
         content: String,
         guestName: String,
         guestEmail: String,
         chapterID: Int,
         replyToCommentID: Int? = nil
-    ) async throws {
+    ) async throws -> Int? {
         try await client.postGuestComment(
             content: content,
             guestName: guestName,
@@ -293,13 +336,14 @@ public struct AO3WorksAPI: Sendable {
         )
     }
 
+    @discardableResult
     public func postGuestComment(
         content: String,
         guestName: String,
         guestEmail: String,
         chapter link: AO3ChapterLink,
         replyToCommentID: Int? = nil
-    ) async throws {
+    ) async throws -> Int? {
         try await client.postGuestComment(
             content: content,
             guestName: guestName,
@@ -309,12 +353,13 @@ public struct AO3WorksAPI: Sendable {
         )
     }
 
+    @discardableResult
     public func postGuestComment<Target: AO3Commentable>(
         on target: Target,
         content: String,
         guestName: String,
         guestEmail: String
-    ) async throws {
+    ) async throws -> Int? {
         try await client.postGuestComment(
             on: target,
             content: content,
@@ -459,11 +504,11 @@ public struct AO3WorksAPI: Sendable {
         try await client.importWork(draft)
     }
 
-    public func orphan(workID: Int, useDefaultPseud: Bool = true) async throws {
+    public func orphan(workID: Int, useDefaultPseud: Bool) async throws {
         try await client.orphanWork(id: workID, useDefaultPseud: useDefaultPseud)
     }
 
-    public func orphan<Fic: AO3FicModel>(_ fic: Fic, useDefaultPseud: Bool = true) async throws {
+    public func orphan<Fic: AO3FicModel>(_ fic: Fic, useDefaultPseud: Bool) async throws {
         try await client.orphanWork(id: fic.id, useDefaultPseud: useDefaultPseud)
     }
 

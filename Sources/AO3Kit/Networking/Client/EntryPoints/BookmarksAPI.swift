@@ -99,18 +99,20 @@ public struct AO3BookmarksAPI: Sendable {
     }
 
     /// Creates (or updates if one already exists for the current user) a bookmark on a work, series, or external work.
+    @discardableResult
     public func create(
         for target: AO3BookmarkTarget,
         draft: AO3BookmarkDraft
-    ) async throws {
+    ) async throws -> Int? {
         try await client.createBookmark(for: target, draft: draft)
     }
 
     /// Creates (or updates) a bookmark on any `AO3Bookmarkable` model (e.g., `AO3FicMetadata`, `AO3FicPreview`, `AO3Series`).
+    @discardableResult
     public func create<Target: AO3Bookmarkable>(
         for target: Target,
         draft: AO3BookmarkDraft
-    ) async throws {
+    ) async throws -> Int? {
         try await client.createBookmark(for: target.bookmarkTarget, draft: draft)
     }
 

@@ -25,7 +25,8 @@ internal extension AO3Client {
 
     // MARK: - Create / Update / Delete Bookmarks
 
-    func createBookmark(for target: AO3BookmarkTarget, draft: AO3BookmarkDraft) async throws {
+    @discardableResult
+    func createBookmark(for target: AO3BookmarkTarget, draft: AO3BookmarkDraft) async throws -> Int? {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard let formURL = target.newFormEndpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidURL
@@ -34,12 +35,13 @@ internal extension AO3Client {
         let formHTML = try await performRequest(url: formURL, method: .get)
         let context = try AO3Parser.parseBookmarkFormContext(from: formHTML)
 
-        try await submitBookmarkForm(context: context, draft: draft, referer: formURL)
+        let responseHTML = try await submitBookmarkForm(context: context, draft: draft, referer: formURL)
 
         await cache.invalidate(for: target.newFormEndpoint, minimumRelation: .indirect)
         if let username = cachedUsername {
             await cache.invalidate(for: .user(username: username, route: .bookmarks(.index)), minimumRelation: .secondary)
         }
+        return try? AO3Parser.parseBookmarkIDFromResponse(html: responseHTML)
     }
 
     func updateBookmark(id: Int, draft: AO3BookmarkDraft) async throws {
@@ -51,7 +53,7 @@ internal extension AO3Client {
         let formHTML = try await performRequest(url: editURL, method: .get)
         let context = try AO3Parser.parseBookmarkFormContext(from: formHTML)
 
-        try await submitBookmarkForm(context: context, draft: draft, referer: editURL)
+        _ = try await submitBookmarkForm(context: context, draft: draft, referer: editURL)
 
         await cache.invalidate(for: .bookmarks(.edit(id: id)), minimumRelation: .secondary)
         if let username = cachedUsername {
@@ -87,11 +89,12 @@ internal extension AO3Client {
 
     // MARK: - Shared Form Submission
 
+    @discardableResult
     private func submitBookmarkForm(
         context: AO3Parser.AO3BookmarkFormContext,
         draft: AO3BookmarkDraft,
         referer: URL
-    ) async throws {
+    ) async throws -> String {
         let pseudID: Int
         if let requestedPseud = draft.pseudName {
             guard let matchedID = context.pseudMap[requestedPseud] else {
@@ -134,5 +137,7 @@ internal extension AO3Client {
         if responseHTML.contains("errorExplanation") {
             throw AO3ClientError.invalidData
         }
+
+        return responseHTML
     }
 }

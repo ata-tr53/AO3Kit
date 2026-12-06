@@ -143,4 +143,30 @@ public extension AO3Parser {
             )
         }
     }
+
+    internal static func parseBookmarkIDFromResponse(html: String) throws -> Int? {
+        try withDocument(html: html) { doc in
+            if let blurb = try doc.select("li.bookmark.blurb[id^='bookmark_']").first() {
+                let rawID = (try? blurb.attr("id").replacingOccurrences(of: "bookmark_", with: "")) ?? ""
+                if let id = Int(rawID) { return id }
+            }
+            let selectors = [
+                "link[rel='canonical'][href*='/bookmarks/']",
+                "a[href^='/bookmarks/'][href$='/edit']",
+                "form[action^='/bookmarks/']"
+            ]
+            for selector in selectors {
+                if let el = try doc.select(selector).first() {
+                    let raw = (try? el.attr("href")).flatMap { $0.isEmpty ? nil : $0 }
+                        ?? (try? el.attr("action")) ?? ""
+                    let parts = raw.split(separator: "/")
+                    if let idx = parts.firstIndex(of: "bookmarks"), idx + 1 < parts.count,
+                       let id = Int(parts[idx + 1]) {
+                        return id
+                    }
+                }
+            }
+            return nil
+        }
+    }
 }
