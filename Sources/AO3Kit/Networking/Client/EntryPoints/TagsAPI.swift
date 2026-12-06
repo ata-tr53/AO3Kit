@@ -32,7 +32,7 @@ public struct AO3TagsAPI: Sendable {
 
     /// Fetches the Atom feed for a canonical tag by its numeric AO3 tag ID (`/tags/:id/feed.atom`).
     public func feed(
-        forTagID tagID: Int,
+        for tagID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3TagFeed> {
         try await client.fetchTagFeed(forTagID: tagID, fallbackStrategy: fallbackStrategy)

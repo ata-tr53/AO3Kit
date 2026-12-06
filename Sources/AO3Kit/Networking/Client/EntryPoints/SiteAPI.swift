@@ -27,7 +27,7 @@ public struct AO3SiteAPI: Sendable {
 
     /// Fetches a specific AO3 FAQ page by its slug/ID (`/faq/:id`).
     public func faqPage(
-        id: String,
+        for id: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3FAQPage> {
         try await client.fetchCachedItem(
@@ -43,7 +43,7 @@ public struct AO3SiteAPI: Sendable {
         for category: AO3FAQCategory,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3FAQPage> {
-        try await faqPage(id: category.id, fallbackStrategy: fallbackStrategy)
+        try await faqPage(for: category.id, fallbackStrategy: fallbackStrategy)
     }
 
     // MARK: Known Issues & Static Pages

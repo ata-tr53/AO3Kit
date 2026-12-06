@@ -10,7 +10,7 @@ public struct AO3NewsAPI: Sendable {
     internal let client: AO3Client
     
     /// Fetches a single AO3 Admin Post by its numeric ID (`/admin_posts/:id`).
-    public func post(for id: Int, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AdminPost> {
+    public func post(id: Int, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AdminPost> {
         return try await client.fetchCachedItem(endpoint: .news(id: id), fallbackStrategy: fallbackStrategy) { html in
             try AO3Parser.parseAdminPost(html: html)
         }

@@ -283,7 +283,7 @@ public struct AO3CollectionsAPI: Sendable {
     // MARK: Join & Leave
 
     /// Joins a collection as a participant (`POST /collections/:id/participants/join`).
-    public func join(collectionID: String) async throws {
+    public func join(id collectionID: String) async throws {
         try await client.joinCollection(id: collectionID)
     }
 
@@ -293,7 +293,7 @@ public struct AO3CollectionsAPI: Sendable {
     }
 
     /// Leaves a collection (`DELETE /collections/:id/participants`).
-    public func leave(collectionID: String) async throws {
+    public func leave(id collectionID: String) async throws {
         try await client.leaveCollection(id: collectionID)
     }
 

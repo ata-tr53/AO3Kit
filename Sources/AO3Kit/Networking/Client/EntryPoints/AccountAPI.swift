@@ -126,7 +126,7 @@ public struct AO3AccountAPI: Sendable {
     }
     
     /// Deletes a single reading history entry by its reading ID.
-    public func deleteFromHistory(readingID: Int) async throws {
+    public func deleteFromHistory(id readingID: Int) async throws {
         try await client.deleteFromHistory(readingID: readingID)
     }
     
@@ -355,7 +355,7 @@ public struct AO3AccountAPI: Sendable {
 
     /// Fetches full skin details (including CSS) by numeric skin ID (`/skins/:id`).
     public func skinDetails(
-        id skinID: Int,
+        for skinID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3SkinDetails> {
         try await client.fetchSkinDetails(id: skinID, fallbackStrategy: fallbackStrategy)
@@ -559,7 +559,7 @@ public struct AO3AccountAPI: Sendable {
     // MARK: Gifts
 
     /// Toggles whether a gift work is refused or accepted (`POST /gifts/:id/toggle_rejected`).
-    public func toggleGiftRejected(giftID: Int) async throws {
+    public func toggleGiftRejected(id giftID: Int) async throws {
         try await client.toggleGiftRejected(giftID: giftID)
     }
 
@@ -675,7 +675,7 @@ public struct AO3AccountAPI: Sendable {
     }
 
     /// Checks the invitation queue position and estimated send date for an email address.
-    public func inviteQueueStatus(forEmail email: String) async throws -> AO3InviteQueueStatus {
+    public func inviteQueueStatus(for email: String) async throws -> AO3InviteQueueStatus {
         try await client.fetchInviteQueueStatus(email: email)
     }
 

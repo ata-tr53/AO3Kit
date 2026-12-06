@@ -28,7 +28,7 @@ public struct AO3ImagesAPI: Sendable {
     }
     
     /// Fetches raw icon image data for any `AO3IconPresentable` model (such as a user or collection).
-    public func iconData<Item: AO3IconPresentable>(of item: Item, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> Data {
+    public func iconData<Item: AO3IconPresentable>(for item: Item, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> Data {
         return try await self.data(for: item.unwrappedIcon, fallbackStrategy: fallbackStrategy)
     }
 }

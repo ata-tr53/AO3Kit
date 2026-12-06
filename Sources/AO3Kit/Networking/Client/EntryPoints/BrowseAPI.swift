@@ -21,7 +21,7 @@ public struct AO3BrowseAPI: Sendable {
 
     /// Fetches all fandoms listed under a given media category (`/media/:id/fandoms`).
     public func fandoms(
-        inMedia mediaID: String,
+        in mediaID: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<[AO3FandomEntry]> {
         try await client.fetchFandoms(inMedia: mediaID, fallbackStrategy: fallbackStrategy)

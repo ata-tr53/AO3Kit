@@ -170,9 +170,9 @@ public struct AO3WorksAPI: Sendable {
     /// Posts an authenticated comment or reply on a chapter by ID, returning the created comment ID if available.
     @discardableResult
     public func postComment(
+        on chapterID: Int,
         content: String,
         pseudName: String? = nil,
-        chapterID: Int,
         replyToCommentID: Int? = nil
     ) async throws -> Int? {
         try await client.postComment(
@@ -186,9 +186,9 @@ public struct AO3WorksAPI: Sendable {
     /// Posts an authenticated comment or reply on a chapter using a typed `AO3AuthorPseudLink`.
     @discardableResult
     public func postComment(
+        on chapterID: Int,
         content: String,
         pseud: AO3AuthorPseudLink,
-        chapterID: Int,
         replyToCommentID: Int? = nil
     ) async throws -> Int? {
         try await client.postComment(
@@ -199,46 +199,46 @@ public struct AO3WorksAPI: Sendable {
         )
     }
     
-    /// Posts an authenticated comment or reply on an `AO3ChapterLink`, returning the created comment ID if available.
+    /// Posts an authenticated reply to a specific comment ID on an `AO3ChapterLink`, returning the created comment ID if available.
     @discardableResult
     public func postComment(
+        on chapter: AO3ChapterLink,
         content: String,
         pseudName: String? = nil,
-        chapter link: AO3ChapterLink,
-        replyToCommentID: Int? = nil
+        replyToCommentID: Int
     ) async throws -> Int? {
         try await client.postComment(
             content: content,
             pseudName: pseudName,
-            chapterID: link.id,
+            chapterID: chapter.id,
             replyToCommentID: replyToCommentID
         )
     }
     
-    /// Posts an authenticated comment or reply on an `AO3ChapterLink` using a typed `AO3AuthorPseudLink`.
+    /// Posts an authenticated reply to a specific comment ID on an `AO3ChapterLink` using a typed `AO3AuthorPseudLink`.
     @discardableResult
     public func postComment(
+        on chapter: AO3ChapterLink,
         content: String,
         pseud: AO3AuthorPseudLink,
-        chapter link: AO3ChapterLink,
-        replyToCommentID: Int? = nil
+        replyToCommentID: Int
     ) async throws -> Int? {
         try await client.postComment(
             content: content,
             pseudName: pseud.pseudName,
-            chapterID: link.id,
+            chapterID: chapter.id,
             replyToCommentID: replyToCommentID
         )
     }
     
     /// Marks a work as "Mark for Later" (`true`) or "Mark as Read" (`false`) in the authenticated user's history.
-    public func toggleMarkForLater(workID: Int, isMarkingForLater: Bool) async throws {
+    public func toggleMarkForLater(id workID: Int, isMarkingForLater: Bool) async throws {
         try await client.toggleMarkForLater(workID: workID, isMarkingForLater: isMarkingForLater)
     }
     
     /// Marks any `AO3FicModel` as "Mark for Later" (`true`) or "Mark as Read" (`false`).
-    public func toggleMarkForLater<Fic: AO3FicModel>(work: Fic, isMarkingForLater: Bool) async throws {
-        try await client.toggleMarkForLater(workID: work.id, isMarkingForLater: isMarkingForLater)
+    public func toggleMarkForLater<Fic: AO3FicModel>(_ fic: Fic, isMarkingForLater: Bool) async throws {
+        try await client.toggleMarkForLater(workID: fic.id, isMarkingForLater: isMarkingForLater)
     }
 
     // MARK: Downloads
@@ -261,7 +261,7 @@ public struct AO3WorksAPI: Sendable {
 
     /// Downloads a work by numeric ID in the requested `AO3DownloadFormat`.
     public func download(
-        workID: Int,
+        id workID: Int,
         format: AO3DownloadFormat,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3WorkDownload {
@@ -355,10 +355,10 @@ public struct AO3WorksAPI: Sendable {
     /// Posts an unauthenticated guest comment or reply on a chapter by ID.
     @discardableResult
     public func postGuestComment(
+        on chapterID: Int,
         content: String,
         guestName: String,
         guestEmail: String,
-        chapterID: Int,
         replyToCommentID: Int? = nil
     ) async throws -> Int? {
         try await client.postGuestComment(
@@ -370,20 +370,20 @@ public struct AO3WorksAPI: Sendable {
         )
     }
 
-    /// Posts an unauthenticated guest comment or reply on an `AO3ChapterLink`.
+    /// Posts an unauthenticated guest reply to a specific comment ID on an `AO3ChapterLink`.
     @discardableResult
     public func postGuestComment(
+        on chapter: AO3ChapterLink,
         content: String,
         guestName: String,
         guestEmail: String,
-        chapter link: AO3ChapterLink,
-        replyToCommentID: Int? = nil
+        replyToCommentID: Int
     ) async throws -> Int? {
         try await client.postGuestComment(
             content: content,
             guestName: guestName,
             guestEmail: guestEmail,
-            chapterID: link.id,
+            chapterID: chapter.id,
             replyToCommentID: replyToCommentID
         )
     }
@@ -519,7 +519,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Updates an existing work by ID (`PATCH /works/:id`).
-    public func update(workID: Int, draft: AO3WorkDraft) async throws {
+    public func update(id workID: Int, draft: AO3WorkDraft) async throws {
         try await client.updateWork(id: workID, draft: draft)
     }
 
@@ -529,7 +529,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Updates only the tags, rating, warnings, categories, and language of a work (`PATCH /works/:id/update_tags`).
-    public func updateTags(workID: Int, tags: AO3WorkTagsDraft) async throws {
+    public func updateTags(id workID: Int, tags: AO3WorkTagsDraft) async throws {
         try await client.updateWorkTags(id: workID, tags: tags)
     }
 
@@ -539,7 +539,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Publishes an existing draft work by ID (`PUT /works/:id/post_draft`).
-    public func postDraft(workID: Int) async throws {
+    public func postDraft(id workID: Int) async throws {
         try await client.postWorkDraft(id: workID)
     }
 
@@ -549,7 +549,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Permanently deletes a work by ID (`DELETE /works/:id`).
-    public func delete(workID: Int) async throws {
+    public func delete(id workID: Int) async throws {
         try await client.deleteWork(id: workID)
     }
 
@@ -565,7 +565,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Permanently orphans a work (`POST /orphans`). Pass `useDefaultPseud: true` to assign to `orphan_account` (removing your pseud), or `false` to keep a copy of your pseud attached to `orphan_account`.
-    public func orphan(workID: Int, useDefaultPseud: Bool) async throws {
+    public func orphan(id workID: Int, useDefaultPseud: Bool) async throws {
         try await client.orphanWork(id: workID, useDefaultPseud: useDefaultPseud)
     }
 
@@ -575,7 +575,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Removes the authenticated user as a co-creator from a work (`PATCH /works/:id/remove_user_creatorship`).
-    public func removeCreatorship(workID: Int) async throws {
+    public func removeCreatorship(id workID: Int) async throws {
         try await client.removeWorkCreatorship(workID: workID)
     }
 
@@ -587,7 +587,7 @@ public struct AO3WorksAPI: Sendable {
     // MARK: Chapter CRUD & Reordering
 
     /// Adds a new chapter (or chapter draft) to a work by ID (`POST /works/:id/chapters`).
-    public func addChapter(toWorkID workID: Int, draft: AO3ChapterDraft) async throws {
+    public func addChapter(to workID: Int, draft: AO3ChapterDraft) async throws {
         try await client.createChapter(workID: workID, draft: draft)
     }
 
@@ -597,7 +597,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Updates an existing chapter by work ID and chapter ID (`PATCH /works/:workID/chapters/:chapterID`).
-    public func updateChapter(workID: Int, chapterID: Int, draft: AO3ChapterDraft) async throws {
+    public func updateChapter(for workID: Int, chapterID: Int, draft: AO3ChapterDraft) async throws {
         try await client.updateChapter(workID: workID, chapterID: chapterID, draft: draft)
     }
 
@@ -607,7 +607,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Publishes an existing draft chapter (`POST /works/:workID/chapters/:chapterID/post`).
-    public func postChapterDraft(workID: Int, chapterID: Int) async throws {
+    public func postChapterDraft(for workID: Int, chapterID: Int) async throws {
         try await client.postChapterDraft(workID: workID, chapterID: chapterID)
     }
 
@@ -617,7 +617,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Permanently deletes a chapter (`DELETE /works/:workID/chapters/:chapterID`).
-    public func deleteChapter(workID: Int, chapterID: Int) async throws {
+    public func deleteChapter(for workID: Int, chapterID: Int) async throws {
         try await client.deleteChapter(workID: workID, chapterID: chapterID)
     }
 
@@ -627,7 +627,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Reorders the chapters of a work (`POST /works/:id/chapters/update_positions`).
-    public func reorderChapters(workID: Int, chapterIDsInOrder: [Int]) async throws {
+    public func reorderChapters(for workID: Int, chapterIDsInOrder: [Int]) async throws {
         try await client.reorderChapters(workID: workID, chapterIDsInOrder: chapterIDsInOrder)
     }
 
@@ -639,7 +639,7 @@ public struct AO3WorksAPI: Sendable {
     // MARK: Collections & External Works
 
     /// Adds a work to one or more AO3 collections by collection name.
-    public func addToCollections(workID: Int, collectionNames: [String]) async throws {
+    public func addToCollections(id workID: Int, collectionNames: [String]) async throws {
         try await client.addWorkToCollections(workID: workID, collectionNames: collectionNames)
     }
 

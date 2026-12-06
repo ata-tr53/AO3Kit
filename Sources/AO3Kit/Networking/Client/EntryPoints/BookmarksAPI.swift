@@ -42,7 +42,7 @@ public struct AO3BookmarksAPI: Sendable {
     
     /// Fetches a page of short bookmark previews (`AO3BookmarkPreview`) for a specific work.
     public func workPreviewsPage(
-        forWorkID workID: Int,
+        for workID: Int,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3BookmarkPreview>> {
@@ -60,7 +60,7 @@ public struct AO3BookmarksAPI: Sendable {
     
     /// Fetches all short bookmark previews (`AO3BookmarkPreview`) for a specific work.
     public func allWorkPreviews(
-        forWorkID workID: Int,
+        for workID: Int,
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
@@ -143,7 +143,7 @@ public struct AO3BookmarksAPI: Sendable {
     }
 
     /// Adds an existing bookmark to one or more collections.
-    public func addToCollections(bookmarkID: Int, collectionNames: [String]) async throws {
+    public func addToCollections(id bookmarkID: Int, collectionNames: [String]) async throws {
         try await client.addBookmarkToCollections(bookmarkID: bookmarkID, collectionNames: collectionNames)
     }
 

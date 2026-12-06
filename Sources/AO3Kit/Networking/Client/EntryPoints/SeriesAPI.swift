@@ -44,7 +44,7 @@ public struct AO3SeriesAPI: Sendable {
     }
 
     /// Reorders the works inside a series using their `serial_work` IDs (`POST /series/:id/update_positions`).
-    public func reorderWorks(seriesID: Int, serialWorkIDsInOrder: [Int]) async throws {
+    public func reorderWorks(for seriesID: Int, serialWorkIDsInOrder: [Int]) async throws {
         try await client.reorderSeriesWorks(seriesID: seriesID, serialWorkIDsInOrder: serialWorkIDsInOrder)
     }
 
@@ -54,12 +54,12 @@ public struct AO3SeriesAPI: Sendable {
     }
 
     /// Removes the authenticated user as a co-creator from a series (`PATCH /series/:id/remove_user_creatorship`).
-    public func removeCreatorship(seriesID: Int) async throws {
+    public func removeCreatorship(id seriesID: Int) async throws {
         try await client.removeSeriesCreatorship(seriesID: seriesID)
     }
 
     /// Removes the authenticated user as a co-creator from any `AO3SeriesModel`.
-    public func removeCreatorship<Series: AO3SeriesModel>(for series: Series) async throws {
+    public func removeCreatorship<Series: AO3SeriesModel>(_ series: Series) async throws {
         try await client.removeSeriesCreatorship(seriesID: series.id)
     }
 }
