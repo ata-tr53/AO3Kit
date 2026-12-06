@@ -18,8 +18,15 @@ public enum AO3BookmarkedItem: Sendable, Codable, Hashable {
 public struct AO3FicBookmark: Identifiable, Sendable, Codable, AO3Response {
     public var id: Int
     
-    public var ficPreview: AO3FicPreview?
-    public var target: AO3BookmarkedItem?
+    public var target: AO3BookmarkedItem
+    
+    /// Convenience accessor returning the bookmarked work preview when `target` is `.work`.
+    public var ficPreview: AO3FicPreview? {
+        if case .work(let preview) = target {
+            return preview
+        }
+        return nil
+    }
     
     public var user: AO3AuthorLink
     public var tags: [String]
@@ -33,8 +40,7 @@ public struct AO3FicBookmark: Identifiable, Sendable, Codable, AO3Response {
 
     public init(
         id: Int,
-        ficPreview: AO3FicPreview? = nil,
-        target: AO3BookmarkedItem? = nil,
+        target: AO3BookmarkedItem,
         user: AO3AuthorLink,
         tags: [String] = [],
         bookmarkDate: Date,
@@ -43,8 +49,7 @@ public struct AO3FicBookmark: Identifiable, Sendable, Codable, AO3Response {
         notes: String? = nil
     ) {
         self.id = id
-        self.ficPreview = ficPreview
-        self.target = target ?? ficPreview.map { .work($0) }
+        self.target = target
         self.user = user
         self.tags = tags
         self.bookmarkDate = bookmarkDate
