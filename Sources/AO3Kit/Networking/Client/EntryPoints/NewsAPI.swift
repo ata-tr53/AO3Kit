@@ -46,4 +46,15 @@ public struct AO3NewsAPI: Sendable {
         )
         
     }
+
+    /// Streams pages of AO3 Admin Posts lazily one page at a time (`/admin_posts`).
+    public func pages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3AdminPost> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.page(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
 }

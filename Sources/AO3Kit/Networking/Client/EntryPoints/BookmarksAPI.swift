@@ -38,6 +38,18 @@ public struct AO3BookmarksAPI: Sendable {
         )
     }
     
+    /// Streams pages of full fic bookmarks (`AO3FicBookmark`) lazily one page at a time.
+    public func pages(
+        from source: AO3BookmarkSource,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3FicBookmark> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.page(from: source, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+    
     // MARK: Work Specific
     
     /// Fetches a page of short bookmark previews (`AO3BookmarkPreview`) for a specific work.
@@ -86,6 +98,28 @@ public struct AO3BookmarksAPI: Sendable {
             fallbackStrategy: fallbackStrategy,
             progressHandler: progressHandler
         )
+    }
+    
+    /// Streams pages of short bookmark previews (`AO3BookmarkPreview`) for a specific work lazily.
+    public func workPreviewsPages(
+        for workID: Int,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3BookmarkPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.workPreviewsPage(for: workID, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+    
+    /// Streams pages of short bookmark previews (`AO3BookmarkPreview`) for any `AO3FicModel` lazily.
+    public func workPreviewsPages<Fic: AO3FicModel>(
+        for work: Fic,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3BookmarkPreview> {
+        workPreviewsPages(for: work.id, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 
     // MARK: Single Bookmark & CRUD

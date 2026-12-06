@@ -56,6 +56,17 @@ public struct AO3BrowseAPI: Sendable {
         )
     }
 
+    /// Streams pages of unassigned fandoms lazily one page at a time (`/fandoms/unassigned`).
+    public func unassignedFandomsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3FandomEntry> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.unassignedFandomsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
     // MARK: Languages
 
     /// Fetches all supported AO3 languages and their work counts (`/languages`).

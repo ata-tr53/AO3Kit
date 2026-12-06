@@ -663,4 +663,64 @@ public struct AO3WorksAPI: Sendable {
     ) async throws {
         try await client.createExternalWorkBookmark(externalWork: externalWork, bookmark: bookmark)
     }
+
+    // MARK: - AsyncSequence Pagination
+
+    /// Streams pages of work previews (`AO3FicPreview`) from an `AO3WorkSource` lazily one page at a time.
+    public func pages(
+        from source: AO3WorkSource,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3FicPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.page(from: source, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of comment threads for an `AO3CommentTarget` lazily one page at a time.
+    public func commentsPages(
+        for target: AO3CommentTarget,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3ChapterCommentThread> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.commentsPage(for: target, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of comment threads for any `AO3Commentable` model lazily one page at a time.
+    public func commentsPages<Target: AO3Commentable>(
+        for target: Target,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3ChapterCommentThread> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.commentsPage(for: target, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of unreviewed moderated comments for a work by ID lazily one page at a time.
+    public func unreviewedCommentsPages(
+        for workID: Int,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3ChapterCommentThread> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.unreviewedCommentsPage(for: workID, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of unreviewed moderated comments for any `AO3FicModel` lazily one page at a time.
+    public func unreviewedCommentsPages<Fic: AO3FicModel>(
+        for fic: Fic,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3ChapterCommentThread> {
+        unreviewedCommentsPages(for: fic.id, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
+    }
 }

@@ -847,4 +847,173 @@ public struct AO3AccountAPI: Sendable {
             parser: AO3Parser.parseUserNominations
         )
     }
+
+    // MARK: - AsyncSequence Pagination
+
+    /// Streams pages of inbox notifications lazily one page at a time (`/users/:username/inbox`).
+    public func inboxPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3Notification> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.inboxPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of reading history or Marked for Later items lazily one page at a time.
+    public func historyPages(
+        showMarkedForLater: Bool = false,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3HistoryFicPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.historyPage(showMarkedForLater: showMarkedForLater, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of active subscriptions lazily one page at a time.
+    public func subscriptionsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3Subscription> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.subscriptionsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of the user's muted or blocked accounts list lazily one page at a time.
+    public func moderationListPages(
+        _ type: AO3ModerationListType,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3MutedBlockedLink> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.moderationListPage(type, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of public AO3 site skins lazily one page at a time.
+    public func publicSkinsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3Skin> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.publicSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of the authenticated user's custom site and work skins lazily one page at a time.
+    public func userSkinsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3Skin> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.userSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of the user's unposted draft works lazily one page at a time.
+    public func draftsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3FicPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.draftsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of the user's works that belong to collections lazily one page at a time.
+    public func collectedWorksPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3FicPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.collectedWorksPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of collections owned or joined by the authenticated user lazily one page at a time.
+    public func collectionsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.collectionsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of collection item invitations for the user's works lazily one page at a time.
+    public func collectionItemsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionItem> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.collectionItemsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of the user's challenge signups lazily one page at a time.
+    public func signupsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3ChallengeSignup> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.signupsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of the user's challenge assignments lazily one page at a time.
+    public func assignmentsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3ChallengeAssignment> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.assignmentsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of the user's prompt meme claims lazily one page at a time.
+    public func claimsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3ChallengeClaim> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.claimsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of tag sets owned or maintained by the user lazily one page at a time.
+    public func tagSetsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3TagSetPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.tagSetsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of the user's tag set nominations lazily one page at a time.
+    public func nominationsPages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3TagSetNomination> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.nominationsPage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
 }

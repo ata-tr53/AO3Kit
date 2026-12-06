@@ -301,4 +301,95 @@ public struct AO3CollectionsAPI: Sendable {
     public func leave<Collection: AO3CollectionModel>(_ collection: Collection) async throws {
         try await client.leaveCollection(id: collection.id)
     }
+
+    // MARK: - AsyncSequence Pagination
+
+    /// Streams pages of subcollections inside a collection lazily one page at a time.
+    public func subcollectionsPages(
+        for collectionID: String,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.subcollectionsPage(for: collectionID, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of subcollections for any `AO3CollectionModel` lazily one page at a time.
+    public func subcollectionsPages<Collection: AO3CollectionModel>(
+        for collection: Collection,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionPreview> {
+        subcollectionsPages(for: collection.id, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
+    }
+
+    /// Streams pages from AO3's global collections directory lazily one page at a time (`/collections`).
+    public func browsePages(
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.browsePage(page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of open AO3 challenges filtered by `kind` lazily one page at a time.
+    public func openChallengesPages(
+        kind: AO3ChallengeKind = .all,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.openChallengesPage(kind: kind, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of participants/members in a collection lazily one page at a time.
+    public func peoplePages(
+        in collectionID: String,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3PersonSearchResult> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.peoplePage(in: collectionID, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of participants/members in any `AO3CollectionModel` lazily one page at a time.
+    public func peoplePages<Collection: AO3CollectionModel>(
+        in collection: Collection,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3PersonSearchResult> {
+        peoplePages(in: collection.id, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
+    }
+
+    /// Streams pages of challenge prompts/requests in a collection lazily one page at a time.
+    public func requestsPages(
+        in collectionID: String,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionPrompt> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.requestsPage(in: collectionID, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of challenge prompts/requests in any `AO3CollectionModel` lazily one page at a time.
+    public func requestsPages<Collection: AO3CollectionModel>(
+        in collection: Collection,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionPrompt> {
+        requestsPages(in: collection.id, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
+    }
 }

@@ -147,5 +147,55 @@ public struct AO3SearchAPI: Sendable {
             parser: AO3Parser.parsePeopleSearchResults
         )
     }
+
+    // MARK: - AsyncSequence Pagination
+
+    /// Streams pages of works matching `filter` lazily one page at a time (`/works/search`).
+    public func worksPages(
+        filter: AO3WorkSearchFilter,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3FicPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.worksPage(filter: filter, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of bookmarks matching `filter` lazily one page at a time (`/bookmarks/search`).
+    public func bookmarksPages(
+        filter: AO3BookmarkSearchFilter,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3FicBookmark> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.bookmarksPage(filter: filter, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of tags matching `filter` lazily one page at a time (`/tags/search`).
+    public func tagsPages(
+        filter: AO3TagSearchFilter,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3TagSearchResult> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.tagsPage(filter: filter, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of users/pseuds matching `filter` lazily one page at a time (`/people/search`).
+    public func peoplePages(
+        filter: AO3PeopleSearchFilter,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3PersonSearchResult> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.peoplePage(filter: filter, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
     
 }

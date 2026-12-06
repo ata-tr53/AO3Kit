@@ -170,4 +170,73 @@ public struct AO3UsersAPI: Sendable {
     ) async throws -> AO3Loaded<[AO3CollectionPreview]> {
         try await allCollections(for: author.username, maxPages: maxPages, fallbackStrategy: fallbackStrategy, progressHandler: progressHandler)
     }
+
+    // MARK: - AsyncSequence Pagination
+
+    /// Streams pages of series created by a user lazily one page at a time (`/users/:username/series`).
+    public func seriesPages(
+        for username: String,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3SeriesPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.seriesPage(for: username, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of series created by any `AO3AuthorModel` lazily one page at a time.
+    public func seriesPages<Author: AO3AuthorModel>(
+        for author: Author,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3SeriesPreview> {
+        seriesPages(for: author.username, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
+    }
+
+    /// Streams pages of series created under a specific pseud lazily one page at a time.
+    public func pseudSeriesPages(
+        for username: String,
+        pseud: String,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3SeriesPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.pseudSeriesPage(for: username, pseud: pseud, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of series created under an `AO3AuthorPseudLink` lazily one page at a time.
+    public func pseudSeriesPages(
+        for pseud: AO3AuthorPseudLink,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3SeriesPreview> {
+        pseudSeriesPages(for: pseud.username, pseud: pseud.pseudName, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
+    }
+
+    /// Streams pages of collections associated with a user lazily one page at a time (`/users/:username/collections`).
+    public func collectionsPages(
+        for username: String,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionPreview> {
+        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
+            try await self.collectionsPage(for: username, page: page, fallbackStrategy: fallbackStrategy)
+        }
+    }
+
+    /// Streams pages of collections associated with any `AO3AuthorModel` lazily one page at a time.
+    public func collectionsPages<Author: AO3AuthorModel>(
+        for author: Author,
+        startingAt startPage: Int = 1,
+        maxPages: AO3PageLimit = .unlimited,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) -> AO3PageSequence<AO3CollectionPreview> {
+        collectionsPages(for: author.username, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
+    }
 }
