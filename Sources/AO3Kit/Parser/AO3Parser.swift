@@ -81,12 +81,18 @@ public enum AO3Parser {
               let name = try? linkElement.text(),
               !name.isEmpty else { return nil }
         
-        let components = href.components(separatedBy: "/")
-        guard components.count >= 3, components[1] == "users" else { return nil }
+        let path: String
+        if let parsedURL = URL(string: href, relativeTo: URL(string: "https://archiveofourown.org")) {
+            path = parsedURL.path
+        } else {
+            path = href
+        }
+        let components = path.split(separator: "/").map(String.init)
+        guard components.count >= 2, components[0] == "users" else { return nil }
         
-        let userID = components[2].removingPercentEncoding ?? components[2]
-        let pseudID = (components.count >= 5 && components[3] == "pseuds")
-            ? (components[4].removingPercentEncoding ?? components[4])
+        let userID = components[1].removingPercentEncoding ?? components[1]
+        let pseudID = (components.count >= 4 && components[2] == "pseuds")
+            ? (components[3].removingPercentEncoding ?? components[3])
             : userID
         
         return AO3AuthorLink(
@@ -194,12 +200,16 @@ public enum AO3Parser {
     // MARK: - Enum Mapping Helpers
     
     internal static func mapContentRating(_ text: String) -> AO3ContentRating {
-        switch text {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch trimmed {
         case "General Audiences": return .generalAudiences
         case "Teen And Up Audiences": return .teenAndUpAudiences
         case "Mature": return .mature
         case "Explicit": return .explicit
-        default: return .notGiven
+        case "Not Rated", "": return .notGiven
+        default:
+            Logger.parser.warning("Unrecognized content rating: \(text)")
+            return .notGiven
         }
     }
     

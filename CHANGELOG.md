@@ -5,6 +5,25 @@ All notable changes to `AO3Kit` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Typed HTTP Errors:** Added `.httpStatus(Int)`, `.notFound`, `.forbidden`, and `.rateLimited(retryAfter:)` to `AO3ClientError` (conforming to `Equatable` and `Sendable`), replacing `URLError` status-code smuggling.
+- **`AO3KudosResult` & Created IDs:** `leaveKudos` now returns `AO3KudosResult` (`.left` / `.alreadyLeft` on HTTP `422`); `bookmarks.create`, `postComment`, and `postGuestComment` now return `@discardableResult Int?` with the newly created ID when present.
+- **`AO3PageLimit`:** Migrated all `all...` pagination methods from `maxPages: Int? = nil` to `AO3PageLimit` (`.pages(10)` default, `.unlimited`, and `ExpressibleByIntegerLiteral`).
+- **Series & External-Work Bookmarks:** Added `AO3BookmarkedItem` and `public init` to `AO3FicBookmark`, with `ficPreview` as a computed convenience accessor.
+- **Typed Pseud Comment Overloads:** Added `AO3AuthorPseudLink` overloads and optional `pseudName: String? = nil` default to `postComment`.
+- **Raise-Only Limiter Delay:** Added `AO3RateLimiter.raiseMinimumDelay(to:)` and a 300 s default cap on `imposePenalty(seconds:)`.
+- **Android CI:** Added Android build verification workflow (`.github/workflows/ci-android.yml`).
+
+### Fixed
+- **Archive Warning & Rating Parsing:** Matched `"Underage Sex"`, `"Underage"`, and `"Choose Not To Use Archive Warnings"` case-insensitively with error logging for unrecognized warnings and ratings; fixed `parseSeriesLinks` `partIndex` extraction, protocol-relative URLs in `parseImage`, absolute URLs in `parseAuthorLink`, multi-block work skin CSS extraction, and ordered chapter extraction.
+- **Parser Health & Performance:** Added `parseElements` empty-result/missing-`#main` guards and partial-drop logging, sliced `<ol class="pagination">` before DOM parsing, and converted `AO3Parser` to an `enum`.
+- **Rate Limiter Reliability:** Switched `AO3RateLimiter` to `ContinuousClock` with a claim-on-ready loop, eliminating slot leaks on task cancellation and waiter bursts after penalties.
+- **Networking & Outage Handling:** Made `AO3OperationalStatus.unknown` fail open, added a 12 s timeout to `AO3StatusMonitor`, added RFC 7231 HTTP-date `Retry-After` and `503` backoff, routed `downloadWork` through `executeNetworkCall` with filename sanitization, derived XHR `Origin` dynamically, narrowed POST CSRF body retries, and fixed an early-cancellation race in `URLSession+Linux`.
+- **Cache & Session Isolation:** Preserved filter query items in paginated cache keys, gated stale-cache fallback on transient errors (always rethrowing cancellation), cleared cache on login/logout, fixed `isLoggedIn` guest `_otwarchive_session` false-positives, wired `@Observable` tracking for `cachedUsername`, added atomic + file-protected disk writes on `AO3Cache`/`AO3ImageStore`, validated image URL schemes, and rate-limited AO3-hosted image fetches.
+- **Destructive Safety:** Removed the default `useDefaultPseud = true` argument from `WorksAPI.orphan`.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
@@ -20,6 +39,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 - **Legacy `String`-Keyed `AO3Cache` Methods:** Deprecated `set(_:forKey:ttl:)`, `get(forKey:as:)`, `delete(forKey:)`, `invalidate(containing:)`, `invalidate(withPrefix:)`, `delete(containing:)`, and `delete(withPrefix:)` in favor of the new `AO3CacheID` / `AO3Endpoint` methods (simplified internally to forward through `manualKey`).
+
+## [0.1.1] - 2026-12-02
+
+### Changed
+- **Parser Improvements:** General parser reliability improvements, `AO3RateLimiter` task cancellation checks, and `GET` pagination guards.
+- **Platform Targets:** Updated `visionOS` minimum deployment target to `2.0`.
 
 ## [0.1.0] - 2026-11-25
 

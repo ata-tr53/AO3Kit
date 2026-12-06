@@ -9,7 +9,7 @@
 [![CI (Android)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-android.yml/badge.svg)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-android.yml)
 
 
-A modern, Swift 6 native client library for [Archive of Our Own (AO3)](https://archiveofourown.org), built with strict concurrency (`ApproachableConcurrency`), structured caching, adaptive rate limiting, and full route coverage.
+A modern, Swift 6 native client library for [Archive of Our Own (AO3)](https://archiveofourown.org), built with strict concurrency (`ApproachableConcurrency`), structured caching, proactive rate limiting (with status-based slowdown and `Retry-After` backoff), and full route coverage.
 
 > **Disclaimer:** AO3Kit is an unofficial, independent library and is not affiliated with, endorsed by, or maintained by the Organization for Transformative Works (OTW) or Archive of Our Own.
 
@@ -28,11 +28,11 @@ A modern, Swift 6 native client library for [Archive of Our Own (AO3)](https://a
 
 ## Installation
 
-Add `AO3Kit` to your `Package.swift` dependencies:
+Add `AO3Kit` to your `Package.swift` dependencies (pin to minor versions during `0.x`):
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ata-tr53/AO3Kit.git", from: "0.2.0")
+    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.2.0"))
 ]
 ```
 
@@ -54,6 +54,8 @@ import AO3Kit
 
 let client = AO3Client()
 ```
+
+For production apps, you can pass a custom `URLSession` (for tighter request timeouts or an isolated/ephemeral `HTTPCookieStorage` so session cookies aren't shared with `URLSession.shared`). `bypassAdultBlock` defaults to `true`; apps that present their own age or adult-content consent prompt should pass `bypassAdultBlock: false` until the user opts in.
 
 ### Fetch a Work and Its Chapters
 
