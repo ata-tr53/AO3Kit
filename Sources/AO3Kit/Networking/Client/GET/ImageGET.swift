@@ -16,6 +16,9 @@ internal extension AO3Client {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
             throw AO3ClientError.invalidURL
         }
+        if restrictImagesToAO3Hosts, !url.isAO3 {
+            throw AO3ClientError.invalidURL
+        }
         
         let key = url.absoluteString
         let taskKey = "image_fetch_\(key)"

@@ -28,9 +28,15 @@ public final class AO3Client: Sendable {
     
     internal let bypassAdultBlock: Bool
     internal let cullRequestsOnOutage: Bool
+    internal let maxAutomaticRetryAfter: TimeInterval
+    internal let restrictImagesToAO3Hosts: Bool
     
     /// Creates a new `AO3Client`.
-    /// - Parameter bypassAdultBlock: Defaults to `true` for convenience (sets `view_adult=true`). Apps that present their own age or content-warning consent prompt should pass `false` until the user opts in.
+    /// - Parameters:
+    ///   - bypassAdultBlock: Defaults to `true` for convenience (sets `view_adult=true`). Apps that present their own age or content-warning consent prompt should pass `false` until the user opts in.
+    ///   - cullRequestsOnOutage: When `true` (default), fails fast with `AO3ClientError.systemOutage` if AO3 is experiencing a known outage.
+    ///   - maxAutomaticRetryAfter: Maximum `Retry-After` duration (in seconds) that `AO3Client` will automatically sleep and retry before throwing `AO3ClientError.rateLimited(retryAfter:)` (or `.httpStatus(503)`). Defaults to `30` seconds.
+    ///   - restrictImagesToAO3Hosts: When `true`, `client.images.data(for:)` rejects non-AO3 image hosts with `AO3ClientError.invalidURL`. Defaults to `false` so embedded third-party art continues to load.
     public init(
         session: URLSession = .shared,
         userAgent: AO3UserAgent = .default,
@@ -44,7 +50,9 @@ public final class AO3Client: Sendable {
             memoryCountLimit: 50,
             diskByteLimit: 100 * 1024 * 1024
         ),
-        cullRequestsOnOutage: Bool = true
+        cullRequestsOnOutage: Bool = true,
+        maxAutomaticRetryAfter: TimeInterval = 30,
+        restrictImagesToAO3Hosts: Bool = false
     ) {
         self.session = session
         self.userAgent = userAgent.value
@@ -52,6 +60,8 @@ public final class AO3Client: Sendable {
         self.cache = cache
         self.imageStore = imageStore
         self.cullRequestsOnOutage = cullRequestsOnOutage
+        self.maxAutomaticRetryAfter = max(0, maxAutomaticRetryAfter)
+        self.restrictImagesToAO3Hosts = restrictImagesToAO3Hosts
         
         if bypassAdultBlock {
             if let adultCookie = HTTPCookie(properties: [
@@ -80,7 +90,9 @@ public final class AO3Client: Sendable {
             memoryCountLimit: 50,
             diskByteLimit: 100 * 1024 * 1024
         ),
-        cullRequestsOnOutage: Bool = true
+        cullRequestsOnOutage: Bool = true,
+        maxAutomaticRetryAfter: TimeInterval = 30,
+        restrictImagesToAO3Hosts: Bool = false
     ) {
         self.init(
             session: session,
@@ -88,7 +100,9 @@ public final class AO3Client: Sendable {
             bypassAdultBlock: bypassAdultBlock,
             cache: cache,
             imageStore: imageStore,
-            cullRequestsOnOutage: cullRequestsOnOutage
+            cullRequestsOnOutage: cullRequestsOnOutage,
+            maxAutomaticRetryAfter: maxAutomaticRetryAfter,
+            restrictImagesToAO3Hosts: restrictImagesToAO3Hosts
         )
     }
     
@@ -676,6 +690,7 @@ public final class AO3Client: Sendable {
         
         while true {
             attempt += 1
+            var lastRetryAfter: TimeInterval? = nil
             do {
                 try Task.checkCancellation()
                 try await AO3NetworkMonitor.shared.requireConnection()
@@ -691,6 +706,7 @@ public final class AO3Client: Sendable {
                 
                 if httpResponse.statusCode == 429 || httpResponse.statusCode == 503 {
                     let retrySeconds = Self.parseRetryAfter(from: httpResponse)
+                    lastRetryAfter = retrySeconds
                     if let retrySeconds {
                         Logger.network.warning("HTTP \(httpResponse.statusCode). AO3 requested backoff of \(retrySeconds)s.")
                         await AO3RateLimiter.shared.imposePenalty(seconds: retrySeconds)
@@ -708,6 +724,11 @@ public final class AO3Client: Sendable {
                 
                 if error is CancellationError || (error as? URLError)?.code == .cancelled {
                     Logger.network.info("Task cancelled for \(request.url?.absoluteString ?? "")")
+                    throw error
+                }
+                
+                if let retryAfter = lastRetryAfter, retryAfter > maxAutomaticRetryAfter {
+                    Logger.network.warning("Retry-After (\(retryAfter)s) exceeds maxAutomaticRetryAfter (\(self.maxAutomaticRetryAfter)s); failing fast.")
                     throw error
                 }
                 
