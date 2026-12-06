@@ -13,6 +13,10 @@ import FoundationNetworking
 internal extension AO3Client {
     
     func fetchImageData(for url: URL, fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> Data {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            throw AO3ClientError.invalidURL
+        }
+        
         let key = url.absoluteString
         let taskKey = "image_fetch_\(key)"
         
@@ -28,6 +32,12 @@ internal extension AO3Client {
         
         do {
             let result = try await taskTracker.track(key: taskKey) {
+                try Task.checkCancellation()
+                try await AO3NetworkMonitor.shared.requireConnection()
+                if url.isAO3 {
+                    try await AO3RateLimiter.shared.waitIfNeeded()
+                }
+                
                 var request = URLRequest(url: url)
                 request.setValue(self.userAgent, forHTTPHeaderField: "User-Agent")
                 
@@ -41,6 +51,9 @@ internal extension AO3Client {
             await imageStore.store(result, forKey: key)
             return result
         } catch {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                throw error
+            }
             if fallbackStrategy != .throwError, let staleData = staleFallbackData {
                 return staleData
             }

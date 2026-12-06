@@ -29,6 +29,8 @@ public final class AO3Client: Sendable {
     internal let bypassAdultBlock: Bool
     internal let cullRequestsOnOutage: Bool
     
+    /// Creates a new `AO3Client`.
+    /// - Parameter bypassAdultBlock: Defaults to `true` for convenience (sets `view_adult=true`). Apps that present their own age or content-warning consent prompt should pass `false` until the user opts in.
     public init(
         session: URLSession = .shared,
         userAgent: AO3UserAgent = .default,
@@ -116,8 +118,15 @@ public final class AO3Client: Sendable {
     private let usernameLock = Mutex<String?>(nil)
 
     public internal(set) var cachedUsername: String? {
-        get { usernameLock.withLock { $0 } }
-        set { usernameLock.withLock { $0 = newValue } }
+        get {
+            access(keyPath: \.cachedUsername)
+            return usernameLock.withLock { $0 }
+        }
+        set {
+            withMutation(keyPath: \.cachedUsername) {
+                usernameLock.withLock { $0 = newValue }
+            }
+        }
     }
 
     internal func resolveCurrentUsername() async throws -> String {

@@ -89,7 +89,7 @@ public actor AO3ImageStore {
         
         if usesDisk {
             let fileURL = diskCacheURL.appendingPathComponent(safeFileName(for: key))
-            try? data.write(to: fileURL)
+            try? data.write(to: fileURL, options: Self.diskWriteOptions)
             enforceDiskLimit()
         }
     }
@@ -140,6 +140,14 @@ public actor AO3ImageStore {
             totalSize -= file.size
             if totalSize <= diskByteLimit { break }
         }
+    }
+    
+    private static var diskWriteOptions: Data.WritingOptions {
+        #if os(iOS) || os(watchOS) || os(tvOS) || os(visionOS)
+        return [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        #else
+        return [.atomic]
+        #endif
     }
     
     private func safeFileName(for key: String) -> String {

@@ -17,7 +17,11 @@ public extension AO3Parser {
     }
     
     internal static func parseSeriesPreview(from element: Element) throws -> AO3SeriesPreview {
-        let idString = try element.attr("id").replacingOccurrences(of: "series_", with: "")
+        var idString = try element.attr("id").replacingOccurrences(of: "series_", with: "")
+        if idString.hasPrefix("bookmark_"),
+           let seriesID = element.firstAttr("h4.heading a[href^='/series/']", "href")?.components(separatedBy: "/").last {
+            idString = seriesID
+        }
         guard let id = Int(idString) else { throw AO3ClientError.invalidData }
         
         let name = element.firstText("h4.heading a[href^='/series/']") ?? "Unknown Series"

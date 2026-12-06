@@ -21,7 +21,33 @@ public extension AO3Parser {
         guard let id = Int(idString) else { throw AO3ClientError.invalidData }
         
         let isDeleted = try !element.select("p.message:contains(deleted)").isEmpty()
-        let ficPreview: AO3FicPreview? = isDeleted ? nil : try parseFicPreview(from: element)
+        let ficPreview: AO3FicPreview?
+        let target: AO3BookmarkedItem
+        
+        if isDeleted {
+            ficPreview = nil
+            target = .deleted
+        } else if element.firstAttr("h4.heading a[href^='/works/']", "href") != nil {
+            let preview = try parseFicPreview(from: element)
+            ficPreview = preview
+            target = .work(preview)
+        } else if element.firstAttr("h4.heading a[href^='/series/']", "href") != nil {
+            let seriesPreview = try parseSeriesPreview(from: element)
+            ficPreview = nil
+            target = .series(seriesPreview)
+        } else if let extHref = element.firstAttr("h4.heading a[href^='/external_works/']", "href"),
+                  let extIDString = extHref.components(separatedBy: "/").last,
+                  let extID = Int(extIDString) {
+            let title = element.firstText("h4.heading a[href^='/external_works/']") ?? "Unknown External Work"
+            let authors = parseAuthorLinks(in: element, selector: "h4.heading a[rel=author]")
+            let fandoms = element.texts("h5.fandoms a.tag")
+            ficPreview = nil
+            target = .externalWork(id: extID, title: title, authors: authors, fandoms: fandoms)
+        } else {
+            let preview = try parseFicPreview(from: element)
+            ficPreview = preview
+            target = .work(preview)
+        }
         
         let userModule = try element.select("div.user.module.group").first()
         let user = parseAuthorLink(from: try userModule?.select("h5.byline.heading a").first())
@@ -36,6 +62,7 @@ public extension AO3Parser {
         return AO3FicBookmark(
             id: id,
             ficPreview: ficPreview,
+            target: target,
             user: user,
             tags: customTags,
             bookmarkDate: bookmarkDate,
