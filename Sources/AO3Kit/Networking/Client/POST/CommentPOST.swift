@@ -21,7 +21,7 @@ internal extension AO3Client {
         replyToCommentID: Int? = nil
     ) async throws -> Int? {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let chapterURL = AO3Endpoint.chapter(id: chapterID, route: .main).url() else {
+        guard let chapterURL = AO3Endpoint.chapter(id: chapterID, route: .main).url(bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidURL
         }
         

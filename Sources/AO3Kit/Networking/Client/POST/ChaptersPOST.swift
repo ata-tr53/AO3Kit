@@ -63,7 +63,7 @@ internal extension AO3Client {
 
     func postChapterDraft(workID: Int, chapterID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let chapterURL = AO3Endpoint.work(id: workID, route: .chapters(.show(id: chapterID))).url(),
+        guard let chapterURL = AO3Endpoint.work(id: workID, route: .chapters(.show(id: chapterID))).url(bypassAdultBlock: self.bypassAdultBlock),
               let postURL = AO3Endpoint.work(id: workID, route: .chapters(.post(id: chapterID))).url() else {
             throw AO3ClientError.invalidURL
         }

@@ -21,7 +21,7 @@ internal extension AO3Client {
             return true
         }
         guard let url = URL(string: "https://archiveofourown.org"),
-              let cookies = session.configuration.httpCookieStorage?.cookies(for: url) else {
+              let cookies = cookieStorage?.cookies(for: url) else {
             return false
         }
         
@@ -41,7 +41,7 @@ internal extension AO3Client {
         cachedUsername = nil
         
         guard let url = URL(string: "https://archiveofourown.org"),
-              let cookieStorage = session.configuration.httpCookieStorage,
+              let cookieStorage = self.cookieStorage,
               let cookies = cookieStorage.cookies(for: url) else {
             return
         }

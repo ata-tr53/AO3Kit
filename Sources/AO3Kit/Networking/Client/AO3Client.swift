@@ -20,25 +20,53 @@ public final class AO3Client: Sendable {
     public static let version = AO3KitVersion(0, 3, 0)
     
     internal let session: URLSession
+    internal let cookieStorage: HTTPCookieStorage?
     internal let userAgent: String
     
     public let cache: AO3Cache
     internal let imageStore: AO3ImageStore
     internal let taskTracker = AO3TaskTracker()
     
-    internal let bypassAdultBlock: Bool
+    @ObservationIgnored
+    private let bypassAdultBlockLock: Mutex<Bool>
+    
+    /// Controls whether requests append `view_adult=true` to bypass AO3's adult content warning interstitial.
+    ///
+    /// Cookie synchronization rules:
+    /// - Setting this to `true` only updates the client flag and appends `?view_adult=true` per request without
+    ///   writing a `view_adult` cookie into `cookieStorage`.
+    /// - Setting this to `false` also deletes any existing `view_adult` cookie for `archiveofourown.org` from
+    ///   `cookieStorage` so a stale cookie cannot silently defeat the block.
+    /// - Calling ``setAdultBlockBypassCookie(enabled:)`` updates both the cookie and this property.
+    ///
+    /// Changing this from `true` to `false` applies to subsequent network requests; any adult works already
+    /// stored in `cache` remain cached until expired or cleared.
+    public var bypassAdultBlock: Bool {
+        get {
+            access(keyPath: \.bypassAdultBlock)
+            return bypassAdultBlockLock.withLock { $0 }
+        }
+        set {
+            updateBypassAdultBlockFlag(newValue)
+            if !newValue {
+                deleteAdultBlockBypassCookie()
+            }
+        }
+    }
+    
     internal let cullRequestsOnOutage: Bool
     internal let maxAutomaticRetryAfter: TimeInterval
     internal let restrictImagesToAO3Hosts: Bool
     
     /// Creates a new `AO3Client`.
     /// - Parameters:
-    ///   - bypassAdultBlock: Defaults to `true` for convenience (sets `view_adult=true`). Apps that present their own age or content-warning consent prompt should pass `false` until the user opts in.
+    ///   - session: The `URLSession` used for network requests. Defaults to ``AO3Session/default``.
+    ///   - bypassAdultBlock: Defaults to `true` for convenience (appends `?view_adult=true` per request without injecting a cookie). Passing `false` clears any existing `view_adult` cookie for `archiveofourown.org` in `session`'s cookie storage so apps that present their own age or content-warning consent prompt can enforce the block reliably.
     ///   - cullRequestsOnOutage: When `true` (default), fails fast with `AO3ClientError.systemOutage` if AO3 is experiencing a known outage.
     ///   - maxAutomaticRetryAfter: Maximum `Retry-After` duration (in seconds) that `AO3Client` will automatically sleep and retry before throwing `AO3ClientError.rateLimited(retryAfter:)` (or `.httpStatus(503)`). Defaults to `30` seconds.
     ///   - restrictImagesToAO3Hosts: When `true`, `client.images.data(for:)` rejects non-AO3 image hosts with `AO3ClientError.invalidURL`. Defaults to `false` so embedded third-party art continues to load.
     public init(
-        session: URLSession = .shared,
+        session: URLSession = AO3Session.default,
         userAgent: AO3UserAgent = .default,
         bypassAdultBlock: Bool = true,
         cache: AO3Cache = AO3Cache(
@@ -55,16 +83,31 @@ public final class AO3Client: Sendable {
         restrictImagesToAO3Hosts: Bool = false
     ) {
         self.session = session
+        self.cookieStorage = session.configuration.httpCookieStorage
         self.userAgent = userAgent.value
-        self.bypassAdultBlock = bypassAdultBlock
+        self.bypassAdultBlockLock = Mutex(bypassAdultBlock)
         self.cache = cache
         self.imageStore = imageStore
         self.cullRequestsOnOutage = cullRequestsOnOutage
         self.maxAutomaticRetryAfter = max(0, maxAutomaticRetryAfter)
         self.restrictImagesToAO3Hosts = restrictImagesToAO3Hosts
         
-        if bypassAdultBlock {
-            if let adultCookie = HTTPCookie(properties: [
+        if !bypassAdultBlock {
+            deleteAdultBlockBypassCookie()
+        }
+    }
+
+    /// Explicitly sets or clears the `view_adult=true` cookie for `archiveofourown.org` in this client's
+    /// `cookieStorage`, and updates ``bypassAdultBlock`` to match `enabled`.
+    ///
+    /// Use this when you explicitly want the cookie persisted or cleared in `cookieStorage` (for example, to
+    /// stay in sync with a `WKWebView`). Setting ``bypassAdultBlock`` to `true` alone does not write the
+    /// cookie; setting ``bypassAdultBlock`` to `false` automatically clears it.
+    public func setAdultBlockBypassCookie(enabled: Bool) {
+        updateBypassAdultBlockFlag(enabled)
+        if enabled {
+            if let cookieStorage,
+               let adultCookie = HTTPCookie(properties: [
                 .domain: "archiveofourown.org",
                 .path: "/",
                 .name: "view_adult",
@@ -72,13 +115,32 @@ public final class AO3Client: Sendable {
                 .secure: "TRUE",
                 .expires: Date().addingTimeInterval(60 * 60 * 24 * 365) // 1 year
             ]) {
-                self.session.configuration.httpCookieStorage?.setCookie(adultCookie)
+                cookieStorage.setCookie(adultCookie)
             }
+        } else {
+            deleteAdultBlockBypassCookie()
+        }
+    }
+
+    private func updateBypassAdultBlockFlag(_ value: Bool) {
+        withMutation(keyPath: \.bypassAdultBlock) {
+            bypassAdultBlockLock.withLock { $0 = value }
+        }
+    }
+
+    private func deleteAdultBlockBypassCookie() {
+        guard let cookieStorage,
+              let url = URL(string: "https://archiveofourown.org"),
+              let cookies = cookieStorage.cookies(for: url) else {
+            return
+        }
+        for cookie in cookies where cookie.name == "view_adult" {
+            cookieStorage.deleteCookie(cookie)
         }
     }
 
     public convenience init(
-        session: URLSession = .shared,
+        session: URLSession = AO3Session.default,
         userAgent: String,
         bypassAdultBlock: Bool = true,
         cache: AO3Cache = AO3Cache(

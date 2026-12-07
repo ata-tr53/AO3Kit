@@ -111,7 +111,7 @@ internal extension AO3Client {
 
     func postWorkDraft(id workID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(),
+        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(bypassAdultBlock: self.bypassAdultBlock),
               let postDraftURL = AO3Endpoint.work(id: workID, route: .postDraft).url() else {
             throw AO3ClientError.invalidURL
         }
@@ -242,7 +242,7 @@ internal extension AO3Client {
 
     func removeWorkCreatorship(workID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(),
+        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(bypassAdultBlock: self.bypassAdultBlock),
               let removeURL = AO3Endpoint.work(id: workID, route: .removeUserCreatorship).url() else {
             throw AO3ClientError.invalidURL
         }
