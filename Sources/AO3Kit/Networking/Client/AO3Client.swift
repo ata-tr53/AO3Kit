@@ -21,6 +21,7 @@ public final class AO3Client: Sendable {
     
     internal let session: URLSession
     internal let cookieStorage: HTTPCookieStorage?
+    internal let mockID: String?
     internal let userAgent: String
     
     public let cache: AO3Cache
@@ -82,8 +83,10 @@ public final class AO3Client: Sendable {
         maxAutomaticRetryAfter: TimeInterval = 30,
         restrictImagesToAO3Hosts: Bool = false
     ) {
+        let sessionConfig = session.configuration
         self.session = session
-        self.cookieStorage = session.configuration.httpCookieStorage
+        self.cookieStorage = sessionConfig.httpCookieStorage
+        self.mockID = sessionConfig.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String
         self.userAgent = userAgent.value
         self.bypassAdultBlockLock = Mutex(bypassAdultBlock)
         self.cache = cache
@@ -740,6 +743,10 @@ public final class AO3Client: Sendable {
     }
     
     internal func executeNetworkCall(request: URLRequest, maxRetries: Int) async throws -> Data {
+        var outgoingRequest = request
+        if let mockID {
+            outgoingRequest.setValue(mockID, forHTTPHeaderField: AO3MockURLProtocol.mockIDHeader)
+        }
         var attempt = 0
         
         if cullRequestsOnOutage {
@@ -759,8 +766,8 @@ public final class AO3Client: Sendable {
                 
                 try await AO3RateLimiter.shared.waitIfNeeded()
                 
-                Logger.network.debug("Fetching \(request.url?.absoluteString ?? "unknown URL") (Attempt \(attempt))")
-                let (data, response) = try await session.data(for: request)
+                Logger.network.debug("Fetching \(outgoingRequest.url?.absoluteString ?? "unknown URL") (Attempt \(attempt))")
+                let (data, response) = try await session.data(for: outgoingRequest)
                 
                 guard let httpResponse = response as? HTTPURLResponse else {
                     throw URLError(.badServerResponse)

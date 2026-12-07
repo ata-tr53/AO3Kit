@@ -43,6 +43,9 @@ internal extension AO3Client {
                 
                 var request = URLRequest(url: url)
                 request.setValue(self.userAgent, forHTTPHeaderField: "User-Agent")
+                if let mockID = self.mockID {
+                    request.setValue(mockID, forHTTPHeaderField: AO3MockURLProtocol.mockIDHeader)
+                }
                 
                 let (data, response) = try await self.session.data(for: request)
                 guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {

@@ -8,6 +8,24 @@ import Synchronization
 import Testing
 @testable import AO3Kit
 
+private final class AtomicBox<Value: Sendable>: Sendable {
+    private let mutex: Mutex<Value>
+
+    init(_ initialValue: Value) {
+        self.mutex = Mutex(initialValue)
+    }
+
+    func withLock<Result: Sendable>(_ body: (inout Value) -> Result) -> Result {
+        mutex.withLock { value in
+            body(&value)
+        }
+    }
+
+    var value: Value {
+        mutex.withLock { $0 }
+    }
+}
+
 @Suite("Concurrency: Task Deduplication & Rate Limiter")
 struct ConcurrencyTests {
 
@@ -16,7 +34,7 @@ struct ConcurrencyTests {
     @Test("Deduplicates concurrent callers on the same key")
     func deduplicatesConcurrentCallers() async throws {
         let tracker = AO3TaskTracker()
-        let executionCount = Mutex<Int>(0)
+        let executionCount = AtomicBox(0)
 
         let results = try await withThrowingTaskGroup(of: Int.self) { group in
             for _ in 0..<5 {
@@ -36,7 +54,7 @@ struct ConcurrencyTests {
         }
 
         #expect(results == [42, 42, 42, 42, 42])
-        #expect(executionCount.withLock { $0 } == 1)
+        #expect(executionCount.value == 1)
     }
 
     @Test("Cancelling one waiter throws promptly without cancelling remaining waiters")
@@ -70,8 +88,8 @@ struct ConcurrencyTests {
     @Test("Cancelling the last waiter cancels and evicts the underlying task")
     func lastWaiterCancellationCancelsUnderlyingTask() async throws {
         let tracker = AO3TaskTracker()
-        let underlyingWasCancelled = Mutex<Bool>(false)
-        let executionCount = Mutex<Int>(0)
+        let underlyingWasCancelled = AtomicBox(false)
+        let executionCount = AtomicBox(0)
 
         let callerA = Task {
             try await tracker.track(key: "full-cancel") {
@@ -102,7 +120,7 @@ struct ConcurrencyTests {
 
         // Give the cancelled child task a brief moment to observe cancellation.
         try await Task.sleep(for: .milliseconds(30))
-        #expect(underlyingWasCancelled.withLock { $0 } == true)
+        #expect(underlyingWasCancelled.value == true)
 
         // Subsequent call on the same key must start a fresh operation rather than joining the cancelled one.
         let fresh = try await tracker.track(key: "full-cancel") {
@@ -110,7 +128,7 @@ struct ConcurrencyTests {
             return "fresh-result"
         }
         #expect(fresh == "fresh-result")
-        #expect(executionCount.withLock { $0 } == 2)
+        #expect(executionCount.value == 2)
     }
 
     // MARK: - AO3RateLimiter
@@ -145,8 +163,6 @@ struct ConcurrencyTests {
             try await cancelledWaiter.value
         }
 
-        // Wait until the first slot's 80ms window has passed, then verify the next caller runs immediately
-        // (i.e., was not pushed an extra 80ms out by the cancelled waiter).
         try await Task.sleep(for: .milliseconds(75))
         let beforeSecond = clock.now
         try await limiter.waitIfNeeded()
