@@ -10,7 +10,7 @@ import Foundation
 extension AO3Client {
     
     public static func dissect(url: URL) -> AO3Endpoint {
-        guard isAO3(url: url) else { return .unknown }
+        guard isAO3(url: url) else { return .notAO3 }
 
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let queryItems = components?.queryItems ?? []

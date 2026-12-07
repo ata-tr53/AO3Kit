@@ -286,6 +286,8 @@ extension AO3Endpoint: AO3Cachable {
             rawKey = "home"
         case .unknown:
             rawKey = "unknown"
+        case .notAO3:
+            rawKey = "notAO3"
         }
 
         return rawKey.ao3BoundedCacheFileName

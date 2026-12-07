@@ -118,7 +118,9 @@ public enum AO3Endpoint: Equatable, Sendable, Hashable {
     case admins(AO3AdminsRoute)
 
     case home
+    
     case unknown
+    case notAO3
 
     public static func autocomplete(type: String, queryItems: [URLQueryItem] = []) -> AO3Endpoint {
         .autocomplete(type: AO3AutocompleteType(rawValue: type), queryItems: queryItems)
@@ -284,7 +286,7 @@ public enum AO3Endpoint: Equatable, Sendable, Hashable {
         case .admins(let route):
             components.path = "/admins" + route.pathSuffix
 
-        case .home, .unknown:
+        case .home, .unknown, .notAO3:
             components.path = "/"
         }
 
