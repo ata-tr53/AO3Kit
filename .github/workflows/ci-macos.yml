@@ -12,5 +12,5 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build on macOS
-        run: swift build
+      - name: Test on macOS
+        run: swift test

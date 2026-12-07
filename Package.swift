@@ -27,7 +27,14 @@ let package = Package(
             dependencies: ["SwiftSoup"],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
-            ],
+            ]
+        ),
+        .testTarget(
+            name: "AO3KitTests",
+            dependencies: ["AO3Kit"],
+            swiftSettings: [
+                .enableUpcomingFeature("ApproachableConcurrency"),
+            ]
         ),
     ]
 )

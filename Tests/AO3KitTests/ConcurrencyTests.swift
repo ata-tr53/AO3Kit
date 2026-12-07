@@ -1,0 +1,201 @@
+//
+//  ConcurrencyTests.swift
+//  AO3KitTests
+//
+
+import Foundation
+import Synchronization
+import Testing
+@testable import AO3Kit
+
+@Suite("Concurrency: Task Deduplication & Rate Limiter")
+struct ConcurrencyTests {
+
+    // MARK: - AO3TaskTracker
+
+    @Test("Deduplicates concurrent callers on the same key")
+    func deduplicatesConcurrentCallers() async throws {
+        let tracker = AO3TaskTracker()
+        let executionCount = Mutex<Int>(0)
+
+        let results = try await withThrowingTaskGroup(of: Int.self) { group in
+            for _ in 0..<5 {
+                group.addTask {
+                    try await tracker.track(key: "shared-key") {
+                        executionCount.withLock { $0 += 1 }
+                        try await Task.sleep(for: .milliseconds(40))
+                        return 42
+                    }
+                }
+            }
+            var collected: [Int] = []
+            for try await value in group {
+                collected.append(value)
+            }
+            return collected
+        }
+
+        #expect(results == [42, 42, 42, 42, 42])
+        #expect(executionCount.withLock { $0 } == 1)
+    }
+
+    @Test("Cancelling one waiter throws promptly without cancelling remaining waiters")
+    func singleWaiterCancellationPreservesOthers() async throws {
+        let tracker = AO3TaskTracker()
+
+        let callerA = Task {
+            try await tracker.track(key: "partial-cancel") {
+                try await Task.sleep(for: .milliseconds(80))
+                return "ok"
+            }
+        }
+        let callerB = Task {
+            try await tracker.track(key: "partial-cancel") {
+                try await Task.sleep(for: .milliseconds(80))
+                return "ok"
+            }
+        }
+
+        try await Task.sleep(for: .milliseconds(15))
+        callerA.cancel()
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await callerA.value
+        }
+
+        let resultB = try await callerB.value
+        #expect(resultB == "ok")
+    }
+
+    @Test("Cancelling the last waiter cancels and evicts the underlying task")
+    func lastWaiterCancellationCancelsUnderlyingTask() async throws {
+        let tracker = AO3TaskTracker()
+        let underlyingWasCancelled = Mutex<Bool>(false)
+        let executionCount = Mutex<Int>(0)
+
+        let callerA = Task {
+            try await tracker.track(key: "full-cancel") {
+                executionCount.withLock { $0 += 1 }
+                do {
+                    try await Task.sleep(for: .seconds(5))
+                    return "finished"
+                } catch is CancellationError {
+                    underlyingWasCancelled.withLock { $0 = true }
+                    throw CancellationError()
+                }
+            }
+        }
+        let callerB = Task {
+            try await tracker.track(key: "full-cancel") {
+                executionCount.withLock { $0 += 1 }
+                try await Task.sleep(for: .seconds(5))
+                return "finished"
+            }
+        }
+
+        try await Task.sleep(for: .milliseconds(20))
+        callerA.cancel()
+        callerB.cancel()
+
+        await #expect(throws: CancellationError.self) { _ = try await callerA.value }
+        await #expect(throws: CancellationError.self) { _ = try await callerB.value }
+
+        // Give the cancelled child task a brief moment to observe cancellation.
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(underlyingWasCancelled.withLock { $0 } == true)
+
+        // Subsequent call on the same key must start a fresh operation rather than joining the cancelled one.
+        let fresh = try await tracker.track(key: "full-cancel") {
+            executionCount.withLock { $0 += 1 }
+            return "fresh-result"
+        }
+        #expect(fresh == "fresh-result")
+        #expect(executionCount.withLock { $0 } == 2)
+    }
+
+    // MARK: - AO3RateLimiter
+
+    @Test("Enforces minimum delay spacing between consecutive slots")
+    func enforcesMinimumDelaySpacing() async throws {
+        let limiter = AO3RateLimiter(minimumDelay: 0.06)
+        let clock = ContinuousClock()
+
+        try await limiter.waitIfNeeded()
+        let start = clock.now
+        try await limiter.waitIfNeeded()
+        let elapsed = start.duration(to: clock.now)
+
+        #expect(elapsed >= .milliseconds(45))
+    }
+
+    @Test("Cancelling a waiting task does not leak a rate-limit slot")
+    func cancellationDoesNotLeakSlot() async throws {
+        let limiter = AO3RateLimiter(minimumDelay: 0.08)
+        let clock = ContinuousClock()
+
+        try await limiter.waitIfNeeded()
+        let firstSlot = clock.now
+
+        let cancelledWaiter = Task {
+            try await limiter.waitIfNeeded()
+        }
+        try await Task.sleep(for: .milliseconds(15))
+        cancelledWaiter.cancel()
+        await #expect(throws: CancellationError.self) {
+            try await cancelledWaiter.value
+        }
+
+        // Wait until the first slot's 80ms window has passed, then verify the next caller runs immediately
+        // (i.e., was not pushed an extra 80ms out by the cancelled waiter).
+        try await Task.sleep(for: .milliseconds(75))
+        let beforeSecond = clock.now
+        try await limiter.waitIfNeeded()
+        let extraWait = beforeSecond.duration(to: clock.now)
+
+        #expect(firstSlot.duration(to: clock.now) >= .milliseconds(80))
+        #expect(extraWait < .milliseconds(40))
+    }
+
+    @Test("Caps imposePenalty(seconds:) at maxPenalty")
+    func capsPenaltyAtMaxPenalty() async throws {
+        let limiter = AO3RateLimiter(minimumDelay: 0, maxPenalty: 0.06)
+        let clock = ContinuousClock()
+
+        await limiter.imposePenalty(seconds: 999)
+        let start = clock.now
+        try await limiter.waitIfNeeded()
+        let elapsed = start.duration(to: clock.now)
+
+        #expect(elapsed >= .milliseconds(45))
+        #expect(elapsed < .milliseconds(300))
+    }
+
+    @Test("raiseMinimumDelay(to:) raises delay monotonically and never lowers it")
+    func raiseMinimumDelayIsMonotonic() async throws {
+        let limiter = AO3RateLimiter(minimumDelay: 0.02)
+        await limiter.raiseMinimumDelay(to: 0.07)
+        await limiter.raiseMinimumDelay(to: 0.005) // must be ignored
+
+        let clock = ContinuousClock()
+        try await limiter.waitIfNeeded()
+        let start = clock.now
+        try await limiter.waitIfNeeded()
+        let elapsed = start.duration(to: clock.now)
+
+        #expect(elapsed >= .milliseconds(55))
+    }
+
+    @Test("Doubles effective delay when operational status is degraded")
+    func degradedStatusAppliesMultiplier() async throws {
+        let limiter = AO3RateLimiter(minimumDelay: 0.04, degradedMultiplier: 2.0)
+        await limiter.updateStatus(.degradedPerformance)
+
+        let clock = ContinuousClock()
+        try await limiter.waitIfNeeded()
+        let start = clock.now
+        try await limiter.waitIfNeeded()
+        let elapsed = start.duration(to: clock.now)
+
+        #expect(elapsed >= .milliseconds(65))
+    }
+}

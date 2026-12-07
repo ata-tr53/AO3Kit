@@ -14,5 +14,5 @@ jobs:
       image: swift:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build on Linux
-        run: swift build
+      - name: Test on Linux
+        run: swift test

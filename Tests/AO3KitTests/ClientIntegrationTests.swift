@@ -1,0 +1,333 @@
+//
+//  ClientIntegrationTests.swift
+//  AO3KitTests
+//
+
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import Synchronization
+import Testing
+@testable import AO3Kit
+
+@Suite("AO3Client Integration (Mock Session)", .serialized)
+struct ClientIntegrationTests {
+
+    private static func makeURL(host: String, path: String = "/") -> URL {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = host
+        components.path = path
+        return components.url!
+    }
+
+    private static func httpResponse(
+        for request: URLRequest,
+        statusCode: Int = 200,
+        headers: [String: String]? = nil
+    ) -> HTTPURLResponse {
+        HTTPURLResponse(
+            url: request.url ?? makeURL(host: "archiveofourown.org"),
+            statusCode: statusCode,
+            httpVersion: "HTTP/1.1",
+            headerFields: headers
+        )!
+    }
+
+    private static func adminPostHTML(
+        id: Int,
+        title: String,
+        currentPage: Int? = nil,
+        totalPages: Int? = nil
+    ) -> Data {
+        var paginationHTML = ""
+        if let currentPage, let totalPages {
+            var items: [String] = []
+            for p in 1...totalPages {
+                if p == currentPage {
+                    items.append("<li><span class=\"current\">\(p)</span></li>")
+                } else {
+                    items.append("<li><a href=\"/admin_posts?page=\(p)\">\(p)</a></li>")
+                }
+            }
+            paginationHTML = "<ol class=\"pagination\">\(items.joined())</ol>"
+        }
+
+        let html = """
+        <html>
+        <head><meta name="csrf-token" content="test-csrf-token" /></head>
+        <body>
+          <div id="main">
+            \(paginationHTML)
+            <div class="news module group" role="article">
+              <div class="header">
+                <h3 class="heading"><a href="/admin_posts/\(id)">\(title)</a></h3>
+                <dl class="meta"><dd class="published">2026-12-01 12:00:00 UTC</dd></dl>
+              </div>
+              <div class="userstuff"><p>Hello from post \(id)</p></div>
+            </div>
+          </div>
+        </body>
+        </html>
+        """
+        return Data(html.utf8)
+    }
+
+    // MARK: - AO3Loaded Provenance & Stale Cache Fallback
+
+    @Test("Reports .network then fresh .cache, and falls back to stale .cache only on transient errors")
+    func loadedProvenanceAndStaleFallback() async throws {
+        let mode = Mutex<Int>(200)
+        let requestCount = Mutex<Int>(0)
+
+        let session = AO3Session.makeMock { request in
+            requestCount.withLock { $0 += 1 }
+            let status = mode.withLock { $0 }
+            if status == 200 {
+                return (Self.adminPostHTML(id: 10, title: "Announcement"), Self.httpResponse(for: request, statusCode: 200))
+            }
+            return (Data(), Self.httpResponse(for: request, statusCode: status))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(defaultTTL: 360, storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false,
+            maxAutomaticRetryAfter: 0.01
+        )
+
+        // 1. Fresh network fetch
+        let first = try await client.news.post(id: 10)
+        #expect(first.source == .network)
+        #expect(!first.isFromCache)
+        #expect(first.value.title == "Announcement")
+        #expect(requestCount.withLock { $0 } == 1)
+
+        // 2. Warm cache hit (no extra network request)
+        let second = try await client.news.post(id: 10)
+        #expect(second.isFromCache)
+        #expect(!second.isStale)
+        #expect(second.cachedAt != nil)
+        #expect(requestCount.withLock { $0 } == 1)
+
+        // 3. Expire cache + simulate transient 503 -> falls back to stale cache under .useCache
+        await client.cache.invalidate(for: .news(id: 10, route: .main))
+        mode.withLock { $0 = 503 }
+        let stale = try await client.news.post(id: 10, fallbackStrategy: .useCache)
+        #expect(stale.isFromCache)
+        #expect(stale.isStale)
+        #expect(stale.value.title == "Announcement")
+
+        // 4. Non-transient 404 must NOT fall back to stale cache
+        mode.withLock { $0 = 404 }
+        await #expect(throws: AO3ClientError.notFound) {
+            _ = try await client.news.post(id: 10, fallbackStrategy: .useCache)
+        }
+    }
+
+    // MARK: - Typed HTTP Errors & Retry-After Fast-Fail
+
+    @Test("Surfaces typed HTTP 403 and 404 errors without retrying")
+    func typedForbiddenAndNotFoundErrors() async throws {
+        let statusToReturn = Mutex<Int>(403)
+        let requestCount = Mutex<Int>(0)
+
+        let session = AO3Session.makeMock { request in
+            requestCount.withLock { $0 += 1 }
+            let code = statusToReturn.withLock { $0 }
+            return (Data(), Self.httpResponse(for: request, statusCode: code))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+
+        await #expect(throws: AO3ClientError.forbidden) {
+            _ = try await client.news.post(id: 1)
+        }
+        #expect(requestCount.withLock { $0 } == 1)
+
+        statusToReturn.withLock { $0 = 404 }
+        await #expect(throws: AO3ClientError.notFound) {
+            _ = try await client.news.post(id: 2)
+        }
+        #expect(requestCount.withLock { $0 } == 2)
+    }
+
+    @Test("Fails fast on 429 when Retry-After exceeds maxAutomaticRetryAfter")
+    func rateLimitFailsFastWhenExceedingThreshold() async throws {
+        let requestCount = Mutex<Int>(0)
+
+        let session = AO3Session.makeMock { request in
+            requestCount.withLock { $0 += 1 }
+            return (
+                Data(),
+                Self.httpResponse(for: request, statusCode: 429, headers: ["Retry-After": "0.15"])
+            )
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false,
+            maxAutomaticRetryAfter: 0.05
+        )
+
+        do {
+            _ = try await client.news.post(id: 99)
+            Issue.record("Expected AO3ClientError.rateLimited to be thrown")
+        } catch let error as AO3ClientError {
+            if case .rateLimited(let retryAfter) = error {
+                #expect(retryAfter == 0.15)
+            } else {
+                Issue.record("Expected .rateLimited, got \(error)")
+            }
+        }
+        #expect(requestCount.withLock { $0 } == 1)
+    }
+
+    // MARK: - AO3KudosResult
+
+    @Test("Returns .left on 200 and .alreadyLeft on HTTP 422 for kudos")
+    func kudosResultMapping() async throws {
+        let kudosStatus = Mutex<Int>(200)
+
+        let session = AO3Session.makeMock { request in
+            if request.httpMethod?.uppercased() == "POST" {
+                let code = kudosStatus.withLock { $0 }
+                return (Data("{}".utf8), Self.httpResponse(for: request, statusCode: code))
+            }
+            let csrfHTML = "<html><head><meta name=\"csrf-token\" content=\"kudos-token\" /></head><body></body></html>"
+            return (Data(csrfHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+
+        let firstResult = try await client.works.leaveKudos(for: 12345)
+        #expect(firstResult == .left)
+
+        kudosStatus.withLock { $0 = 422 }
+        let duplicateResult = try await client.works.leaveKudos(for: 12345)
+        #expect(duplicateResult == .alreadyLeft)
+    }
+
+    // MARK: - AO3PageSequence Lazy Pagination
+
+    @Test("AO3PageSequence fetches lazily and stops immediately on break or maxPages")
+    func pageSequenceLazyIterationAndBreak() async throws {
+        let requestedPages = Mutex<[Int]>([])
+
+        let session = AO3Session.makeMock { request in
+            let pageParam = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                .queryItems?
+                .first(where: { $0.name == "page" })?
+                .value
+            let page = pageParam.flatMap(Int.init) ?? 1
+            requestedPages.withLock { $0.append(page) }
+            let html = Self.adminPostHTML(id: page, title: "Post \(page)", currentPage: page, totalPages: 3)
+            return (html, Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+
+        var seenPages: [Int] = []
+        for try await page in client.news.pages() {
+            seenPages.append(page.value.currentPage)
+            break
+        }
+        #expect(seenPages == [1])
+        #expect(requestedPages.withLock { $0 } == [1])
+
+        requestedPages.withLock { $0.removeAll() }
+        var cappedPages: [Int] = []
+        for try await page in client.news.pages(maxPages: .pages(2), fallbackStrategy: .bypassCache) {
+            cappedPages.append(page.value.currentPage)
+        }
+        #expect(cappedPages == [1, 2])
+        #expect(requestedPages.withLock { $0 } == [1, 2])
+    }
+
+    // MARK: - bypassAdultBlock 3-of-4 Cookie Sync
+
+    @Test("Syncs bypassAdultBlock and view_adult cookie according to the 3-of-4 matrix")
+    func bypassAdultBlockCookieSync() throws {
+        let ao3URL = Self.makeURL(host: "archiveofourown.org")
+        let session = AO3Session.makeMock { request in
+            (Data(), Self.httpResponse(for: request, statusCode: 200))
+        }
+        let storage = try #require(session.configuration.httpCookieStorage)
+
+        func hasAdultCookie() -> Bool {
+            (storage.cookies(for: ao3URL) ?? []).contains { $0.name == "view_adult" }
+        }
+
+        // 1. init(bypassAdultBlock: true) does NOT write the cookie.
+        let client = AO3Client(session: session, bypassAdultBlock: true, cullRequestsOnOutage: false)
+        #expect(client.bypassAdultBlock == true)
+        #expect(!hasAdultCookie())
+
+        // 2. setAdultBlockBypassCookie(enabled: true) writes cookie AND keeps flag true.
+        client.setAdultBlockBypassCookie(enabled: true)
+        #expect(client.bypassAdultBlock == true)
+        #expect(hasAdultCookie())
+
+        // 3. Setting bypassAdultBlock = false clears the cookie.
+        client.bypassAdultBlock = false
+        #expect(client.bypassAdultBlock == false)
+        #expect(!hasAdultCookie())
+
+        // 4. Setting bypassAdultBlock = true does NOT write the cookie.
+        client.bypassAdultBlock = true
+        #expect(client.bypassAdultBlock == true)
+        #expect(!hasAdultCookie())
+
+        // 5. init(bypassAdultBlock: false) clears a pre-existing stale cookie.
+        client.setAdultBlockBypassCookie(enabled: true)
+        #expect(hasAdultCookie())
+        let strictClient = AO3Client(session: session, bypassAdultBlock: false, cullRequestsOnOutage: false)
+        #expect(strictClient.bypassAdultBlock == false)
+        #expect(!hasAdultCookie())
+    }
+
+    // MARK: - restrictImagesToAO3Hosts
+
+    @Test("Blocks external image hosts when restrictImagesToAO3Hosts is enabled")
+    func restrictImagesToAO3Hosts() async throws {
+        let requestCount = Mutex<Int>(0)
+        let pngBytes = Data([0x89, 0x50, 0x4E, 0x47])
+
+        let session = AO3Session.makeMock { request in
+            requestCount.withLock { $0 += 1 }
+            return (pngBytes, Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        let client = AO3Client(
+            session: session,
+            imageStore: AO3ImageStore(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false,
+            restrictImagesToAO3Hosts: true
+        )
+
+        let externalURL = Self.makeURL(host: "example.com", path: "/art.png")
+        await #expect(throws: AO3ClientError.invalidURL) {
+            _ = try await client.images.data(for: externalURL)
+        }
+        #expect(requestCount.withLock { $0 } == 0)
+
+        let ao3ImageURL = Self.makeURL(host: "archiveofourown.org", path: "/images/icon.png")
+        let data = try await client.images.data(for: ao3ImageURL)
+        #expect(data == pngBytes)
+        #expect(requestCount.withLock { $0 } == 1)
+    }
+}
