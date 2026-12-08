@@ -54,15 +54,29 @@ public actor AO3RateLimiter {
     /// or if the effective delay hasn't passed since the last request.
     /// Claims a slot only when ready to run, avoiding slot leaks on cancellation
     /// and staggering queued waiters after a global penalty expires.
-    public func waitIfNeeded() async throws {
+    ///
+    /// - Parameter maxWait: Optional maximum active server-penalty duration (in seconds) this caller is
+    ///   willing to wait. If a server-imposed penalty (`imposePenalty`) exceeds `maxWait`, throws
+    ///   `AO3ClientError.rateLimited(retryAfter:)` immediately instead of suspending.
+    public func waitIfNeeded(maxWait: TimeInterval? = nil) async throws {
         while true {
             try Task.checkCancellation()
             
             let now = clock.now
             var nextAllowed = now
             
-            if let penaltyUntil, penaltyUntil > nextAllowed {
-                nextAllowed = penaltyUntil
+            if let penaltyUntil, penaltyUntil > now {
+                if let maxWait {
+                    let remaining = now.duration(to: penaltyUntil)
+                    let remainingSeconds = Double(remaining.components.seconds)
+                        + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
+                    if remainingSeconds > maxWait {
+                        throw AO3ClientError.rateLimited(retryAfter: remainingSeconds)
+                    }
+                }
+                if penaltyUntil > nextAllowed {
+                    nextAllowed = penaltyUntil
+                }
             }
             if let lastScheduledTime {
                 let spacedSlot = lastScheduledTime.advanced(by: .seconds(effectiveDelay))

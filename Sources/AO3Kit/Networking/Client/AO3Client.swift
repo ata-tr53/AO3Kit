@@ -764,7 +764,7 @@ public final class AO3Client: Sendable {
                 try Task.checkCancellation()
                 try await AO3NetworkMonitor.shared.requireConnection()
                 
-                try await AO3RateLimiter.shared.waitIfNeeded()
+                try await AO3RateLimiter.shared.waitIfNeeded(maxWait: maxAutomaticRetryAfter)
                 
                 Logger.network.debug("Fetching \(outgoingRequest.url?.absoluteString ?? "unknown URL") (Attempt \(attempt))")
                 let (data, response) = try await session.data(for: outgoingRequest)

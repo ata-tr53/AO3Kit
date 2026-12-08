@@ -24,6 +24,9 @@ public extension AO3Parser {
                 throw AO3ClientError.invalidData
             }
             let username = components[2].removingPercentEncoding ?? components[2]
+            guard !username.isEmpty, !Self.reservedUserSegments.contains(username.lowercased()) else {
+                throw AO3ClientError.requiresRegistration
+            }
             return AO3AuthorLink(
                 id: username,
                 pseudID: username,

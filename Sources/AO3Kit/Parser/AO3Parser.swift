@@ -233,13 +233,13 @@ public enum AO3Parser {
     // MARK: - Enum Mapping Helpers
     
     internal static func mapContentRating(_ text: String) -> AO3ContentRating {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch trimmed {
-        case "General Audiences": return .generalAudiences
-        case "Teen And Up Audiences": return .teenAndUpAudiences
-        case "Mature": return .mature
-        case "Explicit": return .explicit
-        case "Not Rated", "": return .notGiven
+        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch normalized {
+        case "general audiences": return .generalAudiences
+        case "teen and up audiences": return .teenAndUpAudiences
+        case "mature": return .mature
+        case "explicit": return .explicit
+        case "not rated", "": return .notGiven
         default:
             Logger.parser.warning("Unrecognized content rating: \(text)")
             return .notGiven
@@ -357,6 +357,8 @@ public enum AO3Parser {
     
     //MARK: - Logged In User Fast Parser
     
+    internal static let reservedUserSegments: Set<String> = ["login", "logout", "sign_up", "password", "auth"]
+
     /// Scans the top of an AO3 HTML document for the logged-in username inside `#greeting` without building a DOM tree.
     internal static func extractCurrentUsernameFast(from html: String) -> String? {
         guard let greetingRange = html.range(of: #"id="greeting""#) else {
@@ -373,7 +375,10 @@ public enum AO3Parser {
         
         let rawUsername = String(greetingSlice[hrefStart..<hrefEnd])
         let decoded = rawUsername.removingPercentEncoding ?? rawUsername
-        return decoded.isEmpty ? nil : decoded
+        guard !decoded.isEmpty, !Self.reservedUserSegments.contains(decoded.lowercased()) else {
+            return nil
+        }
+        return decoded
     }
 
 }

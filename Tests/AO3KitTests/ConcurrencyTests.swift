@@ -214,4 +214,40 @@ struct ConcurrencyTests {
 
         #expect(elapsed >= .milliseconds(65))
     }
+
+    @Test("Allows concurrent AO3TaskTracker calls with the same key and different result types")
+    func taskTrackerIsolatesDifferentResultTypesOnSameKey() async throws {
+        let tracker = AO3TaskTracker()
+
+        async let intResult: Int = tracker.track(key: "shared-endpoint") {
+            try await Task.sleep(for: .milliseconds(30))
+            return 7
+        }
+        async let stringResult: String = tracker.track(key: "shared-endpoint") {
+            try await Task.sleep(for: .milliseconds(30))
+            return "seven"
+        }
+
+        let (i, s) = try await (intResult, stringResult)
+        #expect(i == 7)
+        #expect(s == "seven")
+    }
+
+    @Test("waitIfNeeded(maxWait:) fails fast with .rateLimited when active penalty exceeds maxWait")
+    func rateLimiterFailsFastOnLongPenalty() async throws {
+        let limiter = AO3RateLimiter(minimumDelay: 0, maxPenalty: 300)
+        await limiter.imposePenalty(seconds: 60)
+
+        do {
+            try await limiter.waitIfNeeded(maxWait: 1.0)
+            Issue.record("Expected AO3ClientError.rateLimited to be thrown")
+        } catch let error as AO3ClientError {
+            if case .rateLimited(let retryAfter) = error {
+                let remaining = try #require(retryAfter)
+                #expect(remaining > 50)
+            } else {
+                Issue.record("Expected .rateLimited, got \(error)")
+            }
+        }
+    }
 }

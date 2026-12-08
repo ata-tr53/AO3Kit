@@ -38,9 +38,13 @@ internal extension AO3Client {
             await self.cache.clearAll()
             self.cachedUsername = username
             return true
-        } else if responseHTML.contains("Invalid user name or password") {
-            throw AO3ClientError.invalidCredentials
         } else {
+            let lower = responseHTML.lowercased()
+            if lower.contains("invalid user name or password")
+                || lower.contains("doesn't match our records")
+                || lower.contains("does not match our records") {
+                throw AO3ClientError.invalidCredentials
+            }
             throw AO3ClientError.invalidData
         }
     }

@@ -27,6 +27,9 @@ public actor AO3StatusMonitor {
     private let defaultAO3ComponentID = "w84xs5kg4lp6"
     private let feedURL = URL(string: "https://www.otwstatus.org/history.atom")!
     private let requestTimeout: TimeInterval
+    private let failureCooldown: TimeInterval = 60
+    private let outageCacheTTL: TimeInterval = 120
+    private var lastFailureDate: Date? = nil
     
     public init(session: URLSession = .shared, requestTimeout: TimeInterval = 12) {
         self.session = session
@@ -48,11 +51,15 @@ public actor AO3StatusMonitor {
     // MARK: - Endpoints
     
     public func currentStatus(forceRefresh: Bool = false) async throws -> AO3SystemStatus {
-        if !forceRefresh,
-           let response: AO3CacheResponse<AO3SystemStatus> = try? await cache.get(manualKey: statusCacheKey),
-           response.state == .upToDate,
-           let cachedStatus = response.data {
-            return cachedStatus
+        if !forceRefresh {
+            if let response: AO3CacheResponse<AO3SystemStatus> = try? await cache.get(manualKey: statusCacheKey),
+               response.state == .upToDate,
+               let cachedStatus = response.data {
+                return cachedStatus
+            }
+            if let lastFailureDate, Date().timeIntervalSince(lastFailureDate) < failureCooldown {
+                throw URLError(.cannotConnectToHost)
+            }
         }
         
         let (status, _) = try await refreshFeedAndCache()
@@ -60,11 +67,15 @@ public actor AO3StatusMonitor {
     }
     
     public func recentIncidents(forceRefresh: Bool = false) async throws -> [AO3Incident] {
-        if !forceRefresh,
-           let response: AO3CacheResponse<[AO3Incident]> = try? await cache.get(manualKey: incidentsCacheKey),
-           response.state == .upToDate,
-           let cachedIncidents = response.data {
-            return cachedIncidents
+        if !forceRefresh {
+            if let response: AO3CacheResponse<[AO3Incident]> = try? await cache.get(manualKey: incidentsCacheKey),
+               response.state == .upToDate,
+               let cachedIncidents = response.data {
+                return cachedIncidents
+            }
+            if let lastFailureDate, Date().timeIntervalSince(lastFailureDate) < failureCooldown {
+                throw URLError(.cannotConnectToHost)
+            }
         }
         
         let (_, incidents) = try await refreshFeedAndCache()
@@ -74,22 +85,29 @@ public actor AO3StatusMonitor {
     // MARK: - Internal Logic
     
     private func refreshFeedAndCache() async throws -> (AO3SystemStatus, [AO3Incident]) {
-        let (pageSnapshot, incidents) = try await taskTracker.track(key: feedTaskKey) {
-            async let snapshotTask = self.fetchAndParseStatusPage()
-            async let feedTask = self.fetchAndParseFeed()
+        do {
+            let (pageSnapshot, incidents) = try await taskTracker.track(key: feedTaskKey) {
+                async let snapshotTask = self.fetchAndParseStatusPage()
+                async let feedTask = self.fetchAndParseFeed()
 
-            let incidents = try await feedTask
-            let snapshot = try? await snapshotTask
-            return (snapshot, incidents)
+                let incidents = try await feedTask
+                let snapshot = try? await snapshotTask
+                return (snapshot, incidents)
+            }
+
+            lastFailureDate = nil
+            let status = buildStatus(snapshot: pageSnapshot, incidents: incidents)
+            await AO3RateLimiter.shared.updateStatus(status.status)
+
+            let statusTTL: TimeInterval? = status.status.isOperational ? nil : outageCacheTTL
+            try? await cache.set(status, manualKey: statusCacheKey, ttl: statusTTL)
+            try? await cache.set(incidents, manualKey: incidentsCacheKey)
+
+            return (status, incidents)
+        } catch {
+            lastFailureDate = Date()
+            throw error
         }
-
-        let status = buildStatus(snapshot: pageSnapshot, incidents: incidents)
-        await AO3RateLimiter.shared.updateStatus(status.status)
-
-        try? await cache.set(status, manualKey: statusCacheKey)
-        try? await cache.set(incidents, manualKey: incidentsCacheKey)
-
-        return (status, incidents)
     }
     
     private func fetchAndParseFeed() async throws -> [AO3Incident] {
@@ -105,10 +123,7 @@ public actor AO3StatusMonitor {
     }
     
     private func fetchAndParseStatusPage() async throws -> OTWStatusPageSnapshot {
-        async let mainPageTask = session.data(for: makeRequest(url: statusPageURL))
-        async let showcaseTask = fetchUptimeShowcaseHTML(componentID: defaultAO3ComponentID)
-
-        let (data, response) = try await mainPageTask
+        let (data, response) = try await session.data(for: makeRequest(url: statusPageURL))
 
         guard let httpResponse = response as? HTTPURLResponse,
               (200...299).contains(httpResponse.statusCode),
@@ -118,19 +133,11 @@ public actor AO3StatusMonitor {
 
         var snapshot = try AO3Parser.parseOTWStatusPage(html: html)
 
-        if snapshot.uptimeDays.isEmpty {
-            let showcaseHTML: String?
-            if snapshot.componentID == defaultAO3ComponentID {
-                showcaseHTML = try? await showcaseTask
-            } else {
-                showcaseHTML = try? await fetchUptimeShowcaseHTML(componentID: snapshot.componentID)
-            }
-
-            if let showcaseHTML,
-               let metrics = try? AO3Parser.parseOTWUptimeShowcase(showcaseHTML: showcaseHTML) {
-                snapshot.uptimePercentage = metrics.uptimePercentage
-                snapshot.uptimeDays = metrics.uptimeDays
-            }
+        if snapshot.uptimeDays.isEmpty,
+           let showcaseHTML = try? await fetchUptimeShowcaseHTML(componentID: snapshot.componentID),
+           let metrics = try? AO3Parser.parseOTWUptimeShowcase(showcaseHTML: showcaseHTML) {
+            snapshot.uptimePercentage = metrics.uptimePercentage
+            snapshot.uptimeDays = metrics.uptimeDays
         }
 
         return snapshot
