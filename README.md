@@ -4,6 +4,7 @@
 [![license](https://img.shields.io/github/license/ata-tr53/AO3Kit)](LICENSE)
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fata-tr53%2FAO3Kit%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/ata-tr53/AO3Kit)
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fata-tr53%2FAO3Kit%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/ata-tr53/AO3Kit)
+![Parser Tests](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/ata-tr53/273069558485e5e10c029c26d4f927df/raw/ao3kit-parser-health.json)
 [![CI (macOS)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-macos.yml)
 [![CI (Linux)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-linux.yml/badge.svg)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-linux.yml)
 [![CI (Android)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-android.yml/badge.svg)](https://github.com/ata-tr53/AO3Kit/actions/workflows/ci-android.yml)
