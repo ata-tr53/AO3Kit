@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Privacy Manifest & Disclosure:** Bundled `Sources/AO3Kit/PrivacyInfo.xcprivacy` (Apple Privacy Manifest) in `Package.swift` and added `PRIVACY.md` documenting contacted domains, cookie/cache storage, and zero telemetry.
+- **Repository & Documentation Metadata:** Added `.spi.yml` for hosted DocC documentation on Swift Package Index, `SECURITY.md` for private vulnerability reporting, and GitHub issue templates (`.github/ISSUE_TEMPLATE/`).
 
 ### Fixed
 - **Profile, Pseuds & Preferences POST Actions:** Fixed `updateProfile` to submit `profile[title]` / `profile[about_me]` (matching `ProfileController#profile_params`), removed unpermitted `pseud[icon_alt_text]` / `pseud[icon_comment_text]` fields from `createPseud` / `updatePseud`, fixed `AO3UserPreferences.toFormItems()` to send `preference[minimize_search_engines]`, and stopped unconditionally emitting legacy unpermitted preference keys unless present in the parsed form.

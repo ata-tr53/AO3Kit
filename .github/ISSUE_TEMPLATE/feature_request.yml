@@ -1,0 +1,24 @@
+name: Feature Request
+description: Suggest a new AO3 endpoint, model field, or API improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case
+      description: What are you trying to build or accomplish with AO3Kit?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or Endpoint
+      description: Share the AO3 route/feature and any ideas for how the Swift API should look.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context (optional)
+      description: Links to AO3 pages, otwarchive routes, or related issues.

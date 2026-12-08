@@ -1,0 +1,43 @@
+name: Bug Report / Parser Mismatch
+description: Report a bug, crash, or AO3 HTML parsing / POST mismatch
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug or unexpected behavior clearly.
+      placeholder: e.g. client.works.metadata(for:) returned nil notes on a work that has beginning notes.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AO3Kit Version
+      placeholder: e.g. 0.3.1 or main (commit SHA)
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform & Swift Version
+      placeholder: e.g. iOS 18.2 / Swift 6.2, Ubuntu 24.04 / Swift 6.2
+    validations:
+      required: true
+  - type: input
+    id: endpoint
+    attributes:
+      label: Affected AO3 Route / Method (optional)
+      placeholder: e.g. client.works.metadata(for:) or /works/123456
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce / Code Snippet
+      description: Minimal code or steps to reproduce the issue (please redact any cookies or passwords).
+      render: swift
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error / Log Output (optional)
+      render: shell
