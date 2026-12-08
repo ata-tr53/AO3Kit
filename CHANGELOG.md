@@ -5,6 +5,23 @@ All notable changes to `AO3Kit` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-08
+
+### Added
+- **`AO3Session` Presets & Mocking:** Added `AO3Session.default`, `makeDefault(...)`, `makeEphemeral(...)`, and `makeMock(...)` (`URLProtocol`-based isolated mock sessions) for clean cookie isolation, custom timeouts, and deterministic testing without live network calls.
+- **`AO3KitTests` Test Target:** Added a Swift Testing suite (33 tests across URL dissection, cache key safety & schema versioning, task deduplication & rate limiting, and mock-session client integration) wired into macOS and Linux CI.
+- **Observable `bypassAdultBlock`:** Made `AO3Client.bypassAdultBlock` a `Mutex`-backed `@Observable` property with automatic stale `view_adult` cookie cleanup when set to `false`, plus explicit `setAdultBlockBypassCookie(enabled:)` for apps syncing with `WKWebView`.
+
+### Changed
+- **Removed `AO3NetworkMonitor` Pre-Flight Gating:** Dropped `NWPathMonitor` pre-flight blocking so `URLSession` handles Wi-Fi/cellular handoffs and offline errors natively across Apple platforms, Linux, and offline mock tests.
+- **Version Bump:** Updated `AO3Client.version` to `0.3.1`.
+
+### Fixed
+- **Concurrency & Rate Limiting:** Keyed `AO3TaskTracker` in-flight entries by `(key, result type)` so concurrent calls sharing a key with different return types cannot overwrite each other or strand continuations; added `maxWait` to `AO3RateLimiter.waitIfNeeded(maxWait:)` so queued requests fail fast with `.rateLimited(retryAfter:)` during long server-imposed penalties.
+- **Status Monitor & Auth:** Added a 60 s failure cooldown and shorter 120 s outage cache TTL to `AO3StatusMonitor`, deferred uptime showcase HTML fetching until `uptimeDays` is empty, matched AO3's actual bad-credential messages (`"doesn't match our records"` / `"does not match our records"`) case-insensitively in `AuthPOST.login`, and ignored reserved `/users/` path segments during username extraction.
+- **Works, Chapters & Series Parsers:** Excluded `.end` from work header notes so endnotes-only works don't duplicate into `notes`; fixed chapter endnotes (`div.end.notes` / `chapter_N_endnotes`) and chapter-specific co-author bylines (`h4.heading.byline`); stripped AO3's hidden `h3.landmark.heading` (`"Chapter Text"` / `"Work Text:"`) from chapter HTML; fixed blurb `isRestricted` (`img[title=Restricted]`), comma-formatted chapter counts, `/works/` links inside collection paths, case-insensitive content rating matching, and multi-creator series (`Creators:`).
+- **Account, Collections, Tags & Site Parsers:** Verified and fixed against `otwarchive` templates: external work title/URL/author extraction, profile edit draft field names (`profile[title]`, `profile[about_me]`), singular `"1 work"` pseud count, bookmark collections (`ul.meta.commas:not(.tags)`), related works translation tables (`#translationsofme`, `#translationsbyme`), co-creator requests table (`fieldset.creatorships`), collection profile `#faq`/`#rules`, user collection items (`ul.index.group > li.collection.item`), challenge signups/assignments/claims, `minimize_search_engines` preference key, skin title/metadata/parent skins (`div.parents.module`), tag `Category` case-insensitivity and nested `childCategories`, language display names (`span[lang]`), FAQ category slug/anchor filtering and TOC heading exclusion, and known issues `h4.heading` date extraction.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added

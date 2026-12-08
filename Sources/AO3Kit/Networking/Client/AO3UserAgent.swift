@@ -37,7 +37,7 @@ public struct AO3UserAgent: Sendable, Hashable, CustomStringConvertible, Express
         #endif
     }
 
-    /// Default library user agent, e.g. `AO3Kit/0.3.0 (macOS)`.
+    /// Default library user agent, e.g. `AO3Kit/0.3.1 (macOS)`.
     public static var `default`: AO3UserAgent {
         AO3UserAgent(rawValue: "AO3Kit/\(AO3Client.version) (\(currentPlatform))")
     }

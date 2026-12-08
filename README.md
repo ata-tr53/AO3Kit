@@ -32,7 +32,7 @@ Add `AO3Kit` to your `Package.swift` dependencies (pin to minor versions during 
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.3.0"))
+    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.3.1"))
 ]
 ```
 
@@ -55,7 +55,7 @@ import AO3Kit
 let client = AO3Client()
 ```
 
-For production apps, you can pass a custom `URLSession` (for tighter request timeouts or an isolated/ephemeral `HTTPCookieStorage` so session cookies aren't shared with `URLSession.shared`), adjust `maxAutomaticRetryAfter` (defaults to `30` seconds before failing fast with `.rateLimited(retryAfter:)`), or enable `restrictImagesToAO3Hosts: true` to block non-AO3 image hosts. `bypassAdultBlock` defaults to `true`; apps that present their own age or adult-content consent prompt should pass `bypassAdultBlock: false` until the user opts in.
+For production apps, you can use `AO3Session.makeDefault(...)` or `AO3Session.makeEphemeral(...)` for custom timeouts and isolated cookie storage (or `AO3Session.makeMock { ... }` in tests), adjust `maxAutomaticRetryAfter` (defaults to `30` seconds before failing fast with `.rateLimited(retryAfter:)`), or enable `restrictImagesToAO3Hosts: true` to block non-AO3 image hosts. `bypassAdultBlock` is `@Observable` and defaults to `true`; apps that present their own age or adult-content consent prompt should pass `bypassAdultBlock: false` until the user opts in.
 
 ### Fetch a Work and Its Chapters
 
@@ -146,6 +146,11 @@ let status = try await client.status.currentStatus()
 | `client.site` | FAQ categories & pages, known issues, static pages (ToS, Privacy, About, etc.), abuse reports, and support requests. |
 | `client.images` | Fetching and memory/disk caching for avatars, icons, and embedded images. |
 | `client.status` | OTW/AO3 operational status, uptime history, and recent incidents from [otwstatus.org](https://www.otwstatus.org). |
+
+## Testing & Parser Verification
+
+* **Package Unit & Integration Tests (`AO3KitTests`):** Run locally via `swift test` and on macOS/Linux CI, covering URL recognition and dissection, cache key safety and schema versioning, task deduplication, rate-limiter backoff/fast-fail, and end-to-end `AO3Client` flows using `AO3Session.makeMock`.
+* **Continuous Parser Health Checks:** To keep the SwiftPM package lightweight without bundling static HTML snapshots, `AO3Kit`'s HTML parsers are continuously verified by a separate automated test harness. Whenever `AO3Kit` or AO3's open-source Rails codebase (`otwarchive`) updates relevant view/helper templates, the harness builds records using `otwarchive`'s own factories, renders real HTML pages, parses them with `AO3Kit`, and asserts every extracted field against ground-truth expectations—updating the parser health badge above and opening an issue automatically on any mismatch.
 
 ## License
 
