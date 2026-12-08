@@ -185,7 +185,7 @@ public struct AO3UserPreferences: Sendable, Codable, Hashable, AO3Response {
 
         setBool("email_visible", emailVisible)
         setBool("date_of_birth_visible", dateOfBirthVisible)
-        setBool("minimize_search_engine_visibility", minimizeSearchEngineVisibility)
+        setBool("minimize_search_engines", minimizeSearchEngineVisibility)
         setBool("disable_share_links", disableShareLinks)
         setBool("allow_collection_invitation", allowCollectionInvitation)
         setBool("allow_gifts", allowGifts)

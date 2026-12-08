@@ -117,10 +117,17 @@ public extension AO3Parser {
         try withDocument(html: html) { doc in
             var pseudMap: [String: Int] = [:]
             for option in try doc.select("select[name='comment[pseud_id]'] option").array() {
-                let name = try option.text()
+                let name = try option.text().trimmingCharacters(in: .whitespacesAndNewlines)
                 if let id = Int(try option.attr("value")) {
                     pseudMap[name] = id
                 }
+            }
+            if pseudMap.isEmpty,
+               let hidden = try doc.select("input[name='comment[pseud_id]']").first(),
+               let id = Int((try? hidden.attr("value")) ?? "") {
+                let name = (try? hidden.parent()?.select("span.byline").first()?.text().trimmingCharacters(in: .whitespacesAndNewlines))
+                    .flatMap { $0.isEmpty ? nil : $0 } ?? "default"
+                pseudMap[name] = id
             }
             return pseudMap
         }

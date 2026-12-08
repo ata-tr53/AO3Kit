@@ -35,8 +35,8 @@ internal extension AO3Client {
                 URLQueryItem(name: "utf8", value: "✓"),
                 URLQueryItem(name: "_method", value: "patch"),
                 URLQueryItem(name: "authenticity_token", value: csrfToken),
-                URLQueryItem(name: "profile_attributes[title]", value: draft.title),
-                URLQueryItem(name: "profile_attributes[about_me]", value: draft.aboutMe),
+                URLQueryItem(name: "profile[title]", value: draft.title),
+                URLQueryItem(name: "profile[about_me]", value: draft.aboutMe),
                 URLQueryItem(name: "commit", value: "Update")
             ]
         }
