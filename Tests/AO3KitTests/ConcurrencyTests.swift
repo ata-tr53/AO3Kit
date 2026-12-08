@@ -88,38 +88,43 @@ struct ConcurrencyTests {
     @Test("Cancelling the last waiter cancels and evicts the underlying task")
     func lastWaiterCancellationCancelsUnderlyingTask() async throws {
         let tracker = AO3TaskTracker()
+        let underlyingStarted = AtomicBox(false)
         let underlyingWasCancelled = AtomicBox(false)
         let executionCount = AtomicBox(0)
 
-        let callerA = Task {
-            try await tracker.track(key: "full-cancel") {
-                executionCount.withLock { $0 += 1 }
-                do {
-                    try await Task.sleep(for: .seconds(5))
-                    return "finished"
-                } catch is CancellationError {
-                    underlyingWasCancelled.withLock { $0 = true }
-                    throw CancellationError()
-                }
-            }
-        }
-        let callerB = Task {
-            try await tracker.track(key: "full-cancel") {
-                executionCount.withLock { $0 += 1 }
+        let sharedOperation: @Sendable () async throws -> String = {
+            executionCount.withLock { $0 += 1 }
+            underlyingStarted.withLock { $0 = true }
+            do {
                 try await Task.sleep(for: .seconds(5))
                 return "finished"
+            } catch is CancellationError {
+                underlyingWasCancelled.withLock { $0 = true }
+                throw CancellationError()
             }
         }
 
-        try await Task.sleep(for: .milliseconds(20))
+        let callerA = Task {
+            try await tracker.track(key: "full-cancel", operation: sharedOperation)
+        }
+        let callerB = Task {
+            try await tracker.track(key: "full-cancel", operation: sharedOperation)
+        }
+
+        // Wait until the deduplicated underlying operation has actually started before cancelling.
+        for _ in 0..<50 where !underlyingStarted.value {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         callerA.cancel()
         callerB.cancel()
 
         await #expect(throws: CancellationError.self) { _ = try await callerA.value }
         await #expect(throws: CancellationError.self) { _ = try await callerB.value }
 
-        // Give the cancelled child task a brief moment to observe cancellation.
-        try await Task.sleep(for: .milliseconds(30))
+        // Give the cancelled child task up to 500 ms to observe cancellation on slower CI runners.
+        for _ in 0..<50 where !underlyingWasCancelled.value {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         #expect(underlyingWasCancelled.value == true)
 
         // Subsequent call on the same key must start a fresh operation rather than joining the cancelled one.
