@@ -40,9 +40,6 @@ internal extension AO3Client {
             throw AO3ClientError.pseudNotFound
         }
         
-        let commentableType = replyToCommentID != nil ? "Comment" : "Chapter"
-        let targetID = replyToCommentID != nil ? String(replyToCommentID!) : String(chapterID)
-        
         let postURLString: String
         if let replyID = replyToCommentID {
             postURLString = "https://archiveofourown.org/comments/\(replyID)/comments"
@@ -59,8 +56,6 @@ internal extension AO3Client {
             formItems: [
                 URLQueryItem(name: "utf8", value: "✓"),
                 URLQueryItem(name: "authenticity_token", value: csrfToken),
-                URLQueryItem(name: "comment[commentable_type]", value: commentableType),
-                URLQueryItem(name: "comment[commentable_id]", value: targetID),
                 URLQueryItem(name: "comment[pseud_id]", value: String(pseudIntID)),
                 URLQueryItem(name: "comment[comment_content]", value: content),
                 URLQueryItem(name: "commit", value: replyToCommentID != nil ? "Reply" : "Comment")
@@ -113,8 +108,6 @@ internal extension AO3Client {
             formItems: [
                 URLQueryItem(name: "utf8", value: "✓"),
                 URLQueryItem(name: "authenticity_token", value: csrfToken),
-                URLQueryItem(name: "comment[commentable_type]", value: target.commentableType.rawValue),
-                URLQueryItem(name: "comment[commentable_id]", value: String(target.commentableID)),
                 URLQueryItem(name: "comment[pseud_id]", value: String(pseudIntID)),
                 URLQueryItem(name: "comment[comment_content]", value: content),
                 URLQueryItem(name: "commit", value: isReply ? "Reply" : "Comment")
@@ -143,8 +136,6 @@ internal extension AO3Client {
             throw AO3ClientError.invalidURL
         }
 
-        let commentableType = replyToCommentID != nil ? "Comment" : "Chapter"
-        let targetID = replyToCommentID != nil ? String(replyToCommentID!) : String(chapterID)
         let postURLString = replyToCommentID.map { "https://archiveofourown.org/comments/\($0)/comments" }
             ?? "https://archiveofourown.org/chapters/\(chapterID)/comments"
 
@@ -159,8 +150,6 @@ internal extension AO3Client {
             [
                 URLQueryItem(name: "utf8", value: "✓"),
                 URLQueryItem(name: "authenticity_token", value: csrfToken),
-                URLQueryItem(name: "comment[commentable_type]", value: commentableType),
-                URLQueryItem(name: "comment[commentable_id]", value: targetID),
                 URLQueryItem(name: "comment[name]", value: guestName),
                 URLQueryItem(name: "comment[email]", value: guestEmail),
                 URLQueryItem(name: "comment[comment_content]", value: content),
@@ -200,8 +189,6 @@ internal extension AO3Client {
             [
                 URLQueryItem(name: "utf8", value: "✓"),
                 URLQueryItem(name: "authenticity_token", value: csrfToken),
-                URLQueryItem(name: "comment[commentable_type]", value: target.commentableType.rawValue),
-                URLQueryItem(name: "comment[commentable_id]", value: String(target.commentableID)),
                 URLQueryItem(name: "comment[name]", value: guestName),
                 URLQueryItem(name: "comment[email]", value: guestEmail),
                 URLQueryItem(name: "comment[comment_content]", value: content),

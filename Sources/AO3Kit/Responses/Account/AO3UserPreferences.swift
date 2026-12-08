@@ -182,9 +182,14 @@ public struct AO3UserPreferences: Sendable, Codable, Hashable, AO3Response {
         func setBool(_ key: String, _ value: Bool) {
             fields["preference[\(key)]"] = value ? "1" : "0"
         }
+        func setLegacyBoolIfPresent(_ key: String, _ value: Bool) {
+            if fields["preference[\(key)]"] != nil {
+                fields["preference[\(key)]"] = value ? "1" : "0"
+            }
+        }
 
-        setBool("email_visible", emailVisible)
-        setBool("date_of_birth_visible", dateOfBirthVisible)
+        setLegacyBoolIfPresent("email_visible", emailVisible)
+        setLegacyBoolIfPresent("date_of_birth_visible", dateOfBirthVisible)
         setBool("minimize_search_engines", minimizeSearchEngineVisibility)
         setBool("disable_share_links", disableShareLinks)
         setBool("allow_collection_invitation", allowCollectionInvitation)
@@ -195,9 +200,9 @@ public struct AO3UserPreferences: Sendable, Codable, Hashable, AO3Response {
         setBool("hide_warnings", hideWarnings)
         setBool("hide_freeform", hideFreeform)
         setBool("disable_work_skins", disableWorkSkins)
-        setBool("hide_all_hit_counts", hideAllHitCounts)
-        setBool("hide_all_kudos", hideAllKudos)
-        setBool("hide_all_bookmarks", hideAllBookmarks)
+        setLegacyBoolIfPresent("hide_all_hit_counts", hideAllHitCounts)
+        setLegacyBoolIfPresent("hide_all_kudos", hideAllKudos)
+        setLegacyBoolIfPresent("hide_all_bookmarks", hideAllBookmarks)
 
         if let skinID {
             fields["preference[skin_id]"] = String(skinID)
@@ -213,7 +218,7 @@ public struct AO3UserPreferences: Sendable, Codable, Hashable, AO3Response {
         setBool("comment_inbox_off", commentInboxOff)
         setBool("comment_copy_to_self_off", commentCopyToSelfOff)
 
-        setBool("automatically_approve_collections", automaticallyApproveCollections)
+        setLegacyBoolIfPresent("automatically_approve_collections", automaticallyApproveCollections)
         setBool("collection_emails_off", collectionEmailsOff)
         setBool("collection_inbox_off", collectionInboxOff)
         setBool("recipient_emails_off", recipientEmailsOff)
