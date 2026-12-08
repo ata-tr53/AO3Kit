@@ -762,7 +762,6 @@ public final class AO3Client: Sendable {
             var lastRetryAfter: TimeInterval? = nil
             do {
                 try Task.checkCancellation()
-                try await AO3NetworkMonitor.shared.requireConnection()
                 
                 try await AO3RateLimiter.shared.waitIfNeeded(maxWait: maxAutomaticRetryAfter)
                 

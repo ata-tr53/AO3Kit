@@ -36,7 +36,6 @@ internal extension AO3Client {
         do {
             let result = try await taskTracker.track(key: taskKey) {
                 try Task.checkCancellation()
-                try await AO3NetworkMonitor.shared.requireConnection()
                 if url.isAO3 {
                     try await AO3RateLimiter.shared.waitIfNeeded()
                 }
