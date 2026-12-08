@@ -27,7 +27,8 @@ public extension AO3Parser {
                 let ddLink = try dd?.select("a[href^='/languages/']").first()
                 let link = dtLink ?? ddLink
 
-                let name = (try? dt.text().trimmingCharacters(in: .whitespacesAndNewlines)) ?? ""
+                let name = dt.firstText("span[lang]")
+                    ?? (try? dt.text().trimmingCharacters(in: .whitespacesAndNewlines)) ?? ""
                 guard !name.isEmpty else { continue }
 
                 var langID: String? = nil

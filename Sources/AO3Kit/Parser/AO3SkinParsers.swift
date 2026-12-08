@@ -41,22 +41,28 @@ public extension AO3Parser {
 
     static func parseSkinDetails(html: String, id: Int) throws -> AO3SkinDetails {
         try withDocument(html: html) { doc in
-            let title = doc.firstText("div.skin.primary.header h2.heading, h2.heading") ?? "Skin \(id)"
-            let author = doc.firstText("h3.byline a[rel=author], dl.meta dd.author a, h3.byline")
-            let description = extractText(from: try doc.select("div.skin blockquote.userstuff, div.description blockquote.userstuff").first())
+            let rawTitle = doc.firstText("div.primary.header.module h2.heading, div.skin.primary.header h2.heading, h2.heading") ?? "Skin \(id)"
+            let title: String
+            if let range = rawTitle.range(of: " skin by ") {
+                title = String(rawTitle[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                title = rawTitle
+            }
+            let author = doc.firstText("div.primary.header.module h2.heading a[href^='/users/'], h3.byline a[rel=author], dl.meta dd.author a, h3.byline")
+            let description = extractText(from: try doc.select("div.primary.header.module blockquote.userstuff, div.skin blockquote.userstuff, div.description blockquote.userstuff").first())
             let css = (try? doc.select("div.css.module pre, div.css blockquote pre, pre.css, blockquote.css, div.css.module blockquote").first()?.text()) ?? ""
             let icon = parseImage(from: try doc.select("div.primary.header img.icon, div.icon img").first())
 
             let typeText = (doc.firstText("p.type, dl.meta dd.type") ?? "").lowercased()
             let type: AO3SkinType = typeText.contains("work") ? .work : .site
 
-            let mediaText = doc.firstText("dl.meta dt:contains(Media) + dd") ?? ""
+            let mediaText = doc.firstText("dl.stats dt:contains(Media) + dd, dl.meta dt:contains(Media) + dd") ?? ""
             let media = mediaText
                 .components(separatedBy: ",")
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
 
-            let role = doc.firstText("dl.meta dt:contains(Role) + dd")
+            let role = doc.firstText("dl.stats dt:contains(Role) + dd, dl.meta dt:contains(Role) + dd")
             let parentSkins = doc.texts("div.parents.module a[href^='/skins/'], div.parent.module a[href^='/skins/'], ul.parents a[href^='/skins/']")
             let isPublic = typeText.contains("public") || (try? !doc.select("span.public").isEmpty()) == true
             let isActive = (try? !doc.select("form[action='/skins/unset']").isEmpty()) == true

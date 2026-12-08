@@ -11,9 +11,11 @@ import SwiftSoup
 public extension AO3Parser {
 
     static func parseFAQCategories(html: String) throws -> [AO3FAQCategory] {
-        try parseElements(html: html, selector: "div.faq ul.categories a[href^='/faq/'], div#main ul a[href^='/faq/']") { link in
+        try parseElements(html: html, selector: "ul.faq.index > li.category > a[href^='/faq/'], div.faq ul.categories a[href^='/faq/']") { link in
             guard let href = try? link.attr("href"),
-                  let slug = href.split(separator: "/").last.map(String.init),
+                  !href.contains("#"),
+                  let path = URLComponents(string: href)?.path,
+                  let slug = path.split(separator: "/").last.map(String.init),
                   !slug.isEmpty,
                   let title = try? link.text().trimmingCharacters(in: .whitespacesAndNewlines),
                   !title.isEmpty else {
