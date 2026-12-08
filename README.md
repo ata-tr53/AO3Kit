@@ -148,10 +148,15 @@ let status = try await client.status.currentStatus()
 | `client.images` | Fetching and memory/disk caching for avatars, icons, and embedded images. |
 | `client.status` | OTW/AO3 operational status, uptime history, and recent incidents from [otwstatus.org](https://www.otwstatus.org). |
 
-## Testing & Parser Verification
+## Testing & Verification
 
 * **Package Unit & Integration Tests (`AO3KitTests`):** Run locally via `swift test` and on macOS/Linux CI, covering URL recognition and dissection, cache key safety and schema versioning, task deduplication, rate-limiter backoff/fast-fail, and end-to-end `AO3Client` flows using `AO3Session.makeMock`.
-* **Continuous Parser Health Checks:** To keep the SwiftPM package lightweight without bundling static HTML snapshots, `AO3Kit`'s HTML parsers are continuously verified by a separate automated test harness. Whenever `AO3Kit` or AO3's open-source Rails codebase (`otwarchive`) updates relevant view/helper templates, the harness builds records using `otwarchive`'s own factories, renders real HTML pages, parses them with `AO3Kit`, and asserts every extracted field against ground-truth expectations—updating the parser health badge above and opening an issue automatically on any mismatch.
+* **Continuous Parser Health Checks:** To keep the SwiftPM package lightweight without bundling static HTML snapshots, `AO3Kit`'s HTML parsers are continuously verified by a separate automated test harness. Whenever `AO3Kit` or AO3's open-source Rails codebase (`otwarchive`) updates relevant view/helper templates, the harness builds records using `otwarchive`'s own factories, renders real HTML pages, parses them with `AO3Kit`, and asserts every extracted field against ground-truth expectations—updating the **Parser Tests** badge above and opening an issue automatically on any mismatch.
+* **Live POST Action Verification:** Alongside the parser suite, the harness boots an isolated local `otwarchive` server with real Rails CSRF protection and strict strong-parameter checks enabled, then runs end-to-end `AO3Client` write flows (authentication, kudos, bookmarks, comments & moderation, subscriptions, favorite tags, history, blocks/mutes, preferences, profile & pseuds, skins, collections, inbox, works/chapters/series CRUD, and invitations)—updating the **POST Tests** badge above and filing a separate issue if any route, token, or parameter contract changes.
+
+## Privacy & Network Transparency
+
+`AO3Kit` bundles an Apple Privacy Manifest (`Sources/AO3Kit/PrivacyInfo.xcprivacy`) and includes zero telemetry or tracking. See [PRIVACY.md](PRIVACY.md) for the full list of contacted domains (`archiveofourown.org`, `otwstatus.org`, and optional third-party image hosts) and local caching/cookie behavior.
 
 ## License
 

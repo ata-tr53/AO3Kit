@@ -25,6 +25,9 @@ let package = Package(
         .target(
             name: "AO3Kit",
             dependencies: ["SwiftSoup"],
+            resources: [
+                .copy("PrivacyInfo.xcprivacy"),
+            ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ]

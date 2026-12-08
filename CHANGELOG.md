@@ -5,6 +5,17 @@ All notable changes to `AO3Kit` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Privacy Manifest & Disclosure:** Bundled `Sources/AO3Kit/PrivacyInfo.xcprivacy` (Apple Privacy Manifest) in `Package.swift` and added `PRIVACY.md` documenting contacted domains, cookie/cache storage, and zero telemetry.
+
+### Fixed
+- **Profile, Pseuds & Preferences POST Actions:** Fixed `updateProfile` to submit `profile[title]` / `profile[about_me]` (matching `ProfileController#profile_params`), removed unpermitted `pseud[icon_alt_text]` / `pseud[icon_comment_text]` fields from `createPseud` / `updatePseud`, fixed `AO3UserPreferences.toFormItems()` to send `preference[minimize_search_engines]`, and stopped unconditionally emitting legacy unpermitted preference keys unless present in the parsed form.
+- **Comments & Single-Pseud Accounts:** Added a hidden `<input name="comment[pseud_id]">` fallback to `AO3Parser.parsePseudIDs` so single-pseud users can post comments, and removed unpermitted `comment[commentable_type]` / `comment[commentable_id]` fields from `CommentPOST`.
+- **Works Draft ID Extraction:** Updated `AO3Parser.parseWorkIDFromResponse` to iterate all matching `<form action="/works/...">` elements so the navbar `/works/search` form doesn't shadow the created work ID on draft preview pages.
+- **External Works, Skins, History & Invitations:** Removed unpermitted `external_work[freeform_string]` from `createExternalWorkBookmark`, fixed `createSkin` to send top-level `skin_type` and only include `skin[public]` when `isPublic` is `true`, fixed `clearHistory()` to POST to `.clearHistoryAction` (`/readings/clear`), and updated `inviteFriend(email:)` to extract and submit an unsent `invitation[id]` via `AO3Parser.parseFirstUnsentInvitationID`.
+
 ## [0.3.1] - 2026-12-08
 
 ### Added
