@@ -75,7 +75,7 @@ public extension AO3Parser {
     static func parseSeries(html: String, seriesID: Int) throws -> AO3Series {
         try withDocument(html: html) { doc in
             let name = doc.firstText("h2.heading") ?? "Unknown Series"
-            let creators = parseAuthorLinks(in: doc, selector: "dl.series.meta.group dt:contains(Creator:) + dd a[rel=author]")
+            let creators = parseAuthorLinks(in: doc, selector: "dl.series.meta.group dt:contains(Creator) + dd a[rel=author]")
             
             let startDate = DateFormatter.ao3DateFormatter.date(
                 from: doc.firstText("dl.series.meta.group dt:contains(Series Begun:) + dd") ?? ""

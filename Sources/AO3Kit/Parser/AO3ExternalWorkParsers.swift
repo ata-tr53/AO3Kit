@@ -12,13 +12,20 @@ public extension AO3Parser {
 
     static func parseExternalWork(html: String, id: Int) throws -> AO3ExternalWork {
         try withDocument(html: html) { doc in
-            let titleLink = try doc.select("div.external.work h4.heading a, h2.heading a, div.work h4.heading a").first()
+            let titleLink = try doc.select("li.external_work h4.heading a, ol.work.index h4.heading a, div.external.work h4.heading a, h2.heading a, div.work h4.heading a").first()
             let title = (try? titleLink?.text().trimmingCharacters(in: .whitespacesAndNewlines))
                 ?? doc.firstText("h2.heading") ?? "Unknown External Work"
             let externalURL = (try? titleLink?.attr("href")).flatMap(URL.init(string:))
 
+            let headingText = doc.firstText("li.external_work h4.heading, ol.work.index h4.heading, h4.heading") ?? ""
+            let fallbackAuthor: String? = if let byRange = headingText.range(of: " by ") {
+                String(headingText[byRange.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                nil
+            }
             let author = doc.firstText("h4.heading a[rel=author], h3.byline.heading")
-                ?? doc.firstText("h4.heading") ?? "Unknown"
+                ?? fallbackAuthor.flatMap { $0.isEmpty ? nil : $0 }
+                ?? "Unknown"
             let summary = extractText(from: try doc.select("blockquote.userstuff.summary, blockquote.summary").first())
 
             let fandoms = doc.texts("h5.fandoms a.tag, dd.fandom.tags a.tag")

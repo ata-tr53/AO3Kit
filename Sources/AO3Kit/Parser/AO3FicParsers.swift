@@ -21,7 +21,7 @@ public extension AO3Parser {
             let authors = parseAuthorLinks(in: doc, selector: "h3.byline.heading a[rel=author]")
             
             let summary = extractText(from: try doc.select("div.summary blockquote.userstuff").first())
-            let notes = extractText(from: try doc.select("div.notes blockquote.userstuff").first())
+            let notes = extractText(from: try doc.select("div.notes:not(.end) blockquote.userstuff").first())
             let endNotes = extractText(from: try doc.select("div#work_endnotes blockquote.userstuff").first())
             
             let fandoms = doc.texts("dd.fandom.tags a.tag")
@@ -113,7 +113,9 @@ public extension AO3Parser {
             
             guard !chapterDivs.isEmpty else {
                 let title = doc.firstText("h2.title.heading") ?? "Chapter 1"
-                let contentHTML = try doc.select("div#chapters div.userstuff").first()?.html() ?? ""
+                let contentElement = try doc.select("div#chapters div.userstuff").first()
+                try contentElement?.select("h3.landmark.heading").remove()
+                let contentHTML = try contentElement?.html() ?? ""
                 return [
                     AO3Chapter(
                         id: nil,
@@ -136,11 +138,12 @@ public extension AO3Parser {
                 
                 let summary = extractText(from: try chapterDiv.select("div#summary blockquote.userstuff").first())
                 let notes = extractText(from: try chapterDiv.select("div#notes blockquote.userstuff").first())
-                let endNotes = extractText(from: try chapterDiv.select("div#chapter_endnotes blockquote.userstuff").first())
+                let endNotes = extractText(from: try chapterDiv.select("div.end.notes blockquote.userstuff").first())
                 
-                let chapterAuthors = parseAuthorLinks(in: chapterDiv, selector: "div.chapter.preface.group h3.byline.heading a[rel=author]")
+                let chapterAuthors = parseAuthorLinks(in: chapterDiv, selector: "div.chapter.preface.group h4.heading.byline a[rel=author], div.chapter.preface.group h3.byline.heading a[rel=author]")
                 let contentElement = try chapterDiv.select("div.userstuff[role=article]").first()
                                   ?? chapterDiv.select("div.userstuff").first()
+                try contentElement?.select("h3.landmark.heading").remove()
                 
                 return AO3Chapter(
                     id: chapterID,
@@ -169,7 +172,7 @@ public extension AO3Parser {
         
         var idString = try element.attr("id").replacingOccurrences(of: "work_", with: "")
         if idString.hasPrefix("bookmark_"),
-           let workID = element.firstAttr("h4.heading a[href^='/works/']", "href")?.components(separatedBy: "/").last {
+           let workID = element.firstAttr("h4.heading a[href*='/works/']", "href")?.components(separatedBy: "/").last {
             idString = workID
         }
         guard let id = Int(idString) else { throw AO3ClientError.invalidData }
@@ -195,7 +198,7 @@ public extension AO3Parser {
         }
         
         let status: AO3FicStatus = (element.firstAttr("span.iswip", "title") == "Complete Work") ? .completed : .inProgress
-        let isRestricted = try !element.select("img[alt=Restricted]").isEmpty()
+        let isRestricted = try !element.select("img[title=Restricted], img[alt='(Restricted)']").isEmpty()
         
         let language = element.firstText("dd.language") ?? "Unknown"
         let wordCount = element.firstInt("dd.words") ?? 0
@@ -236,8 +239,8 @@ public extension AO3Parser {
     
     private static func parseChapterCounts(from chaptersText: String?) -> (current: Int, expected: Int?) {
         let parts = (chaptersText ?? "1/1").split(separator: "/")
-        let current = Int(parts.first ?? "1") ?? 1
-        let expected = parts.count > 1 ? Int(parts[1]) : nil
+        let current = parseInt(parts.first.map(String.init)) ?? 1
+        let expected = parts.count > 1 ? parseInt(String(parts[1])) : nil
         return (current, expected)
     }
 

@@ -57,7 +57,7 @@ public extension AO3Parser {
                 .filter { !$0.isEmpty }
 
             let role = doc.firstText("dl.meta dt:contains(Role) + dd")
-            let parentSkins = doc.texts("div.parent.module a[href^='/skins/'], ul.parents a[href^='/skins/']")
+            let parentSkins = doc.texts("div.parents.module a[href^='/skins/'], div.parent.module a[href^='/skins/'], ul.parents a[href^='/skins/']")
             let isPublic = typeText.contains("public") || (try? !doc.select("span.public").isEmpty()) == true
             let isActive = (try? !doc.select("form[action='/skins/unset']").isEmpty()) == true
 

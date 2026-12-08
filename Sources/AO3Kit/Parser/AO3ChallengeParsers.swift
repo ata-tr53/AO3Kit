@@ -12,7 +12,12 @@ public extension AO3Parser {
 
     static func parseUserSignups(html: String) throws -> [AO3ChallengeSignup] {
         try parseElements(html: html, selector: "dl.signup.index.group > dt, ol.signup.index > li, ul.index > li") { element in
-            guard let signupLink = try element.select("a[href*='/signups/']").first(),
+            let dd = element.tagName().lowercased() == "dt"
+                ? (try? element.nextElementSibling()).flatMap { $0.tagName().lowercased() == "dd" ? $0 : nil }
+                : nil
+
+            guard let signupLink = try element.select("a[href*='/signups/']").first()
+                ?? dd?.select("a[href*='/signups/']").first(),
                   let href = try? signupLink.attr("href") else {
                 return nil
             }
@@ -23,6 +28,7 @@ public extension AO3Parser {
             }
 
             let collectionLink = try element.select("a[href^='/collections/']").first()
+                ?? dd?.select("a[href^='/collections/']").first()
             let collectionID = (try? collectionLink?.attr("href"))?.split(separator: "/").dropFirst().first.map(String.init)
             let collectionTitle = (try? collectionLink?.text().trimmingCharacters(in: .whitespacesAndNewlines))
                 ?? (try? signupLink.text().trimmingCharacters(in: .whitespacesAndNewlines)) ?? ""
@@ -39,7 +45,12 @@ public extension AO3Parser {
 
     static func parseUserAssignments(html: String) throws -> [AO3ChallengeAssignment] {
         try parseElements(html: html, selector: "dl.assignment.index.group > dt, ol.assignment.index > li, li.assignment") { element in
-            guard let link = try element.select("a[href*='/assignments/']").first(),
+            let dd = element.tagName().lowercased() == "dt"
+                ? (try? element.nextElementSibling()).flatMap { $0.tagName().lowercased() == "dd" ? $0 : nil }
+                : nil
+
+            guard let link = try element.select("a[href*='/assignments/']").first()
+                ?? dd?.select("a[href*='/assignments/']").first(),
                   let href = try? link.attr("href") else {
                 return nil
             }
@@ -50,12 +61,16 @@ public extension AO3Parser {
             }
 
             let collectionLink = try element.select("a[href^='/collections/']").first()
+                ?? dd?.select("a[href^='/collections/']").first()
             let collectionID = (try? collectionLink?.attr("href"))?.split(separator: "/").dropFirst().first.map(String.init)
             let collectionTitle = (try? collectionLink?.text().trimmingCharacters(in: .whitespacesAndNewlines))
                 ?? (try? link.text().trimmingCharacters(in: .whitespacesAndNewlines)) ?? ""
             let recipient = element.firstText("a[href^='/users/']")
+                ?? (try? element.select("a[href*='/assignments/']").array().dropFirst().first?.text().trimmingCharacters(in: .whitespacesAndNewlines))
             let dueDate = element.firstText("p.datetime, span.datetime")
+                ?? dd?.firstText("dd.datetime, p.datetime, span.datetime")
             let status = element.firstText("p.status, span.status")
+                ?? dd?.firstText("dl.stats dt:contains(Status) + dd, p.status, span.status")
             let fullURL = href.hasPrefix("http") ? URL(string: href) : URL(string: "https://archiveofourown.org\(href)")
 
             return AO3ChallengeAssignment(
@@ -71,7 +86,7 @@ public extension AO3Parser {
     }
 
     static func parseUserClaims(html: String) throws -> [AO3ChallengeClaim] {
-        try parseElements(html: html, selector: "ol.claim.index > li, ul.claim.index > li, li.claim") { element in
+        try parseElements(html: html, selector: "ol.prompt.index > li, ul.prompt.index > li, ol.claim.index > li, ul.claim.index > li, li.claim") { element in
             guard let link = try element.select("a[href*='/claims/'], a[href*='/prompts/']").first(),
                   let href = try? link.attr("href") else {
                 return nil

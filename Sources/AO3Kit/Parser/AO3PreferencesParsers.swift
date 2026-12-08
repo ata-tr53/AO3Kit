@@ -55,7 +55,7 @@ public extension AO3Parser {
                 preferenceID: preferenceID,
                 emailVisible: boolVal("email_visible"),
                 dateOfBirthVisible: boolVal("date_of_birth_visible"),
-                minimizeSearchEngineVisibility: boolVal("minimize_search_engine_visibility"),
+                minimizeSearchEngineVisibility: boolVal("minimize_search_engines") || boolVal("minimize_search_engine_visibility"),
                 disableShareLinks: boolVal("disable_share_links"),
                 allowCollectionInvitation: boolVal("allow_collection_invitation"),
                 allowGifts: boolVal("allow_gifts"),

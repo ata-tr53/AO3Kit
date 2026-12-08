@@ -36,9 +36,9 @@ public extension AO3Parser {
                 nil
             }
             
-            let summaryHTML = try doc.select("div.primary.header.module blockquote.userstuff").first()?.html()
-            let rulesHTML = try doc.select("div.collection.rules.module blockquote.userstuff").first()?.html()
-            let faqHTML = try doc.select("div.collection.faq.module blockquote.userstuff").first()?.html()
+            let summaryHTML = try (doc.select("div.primary.header.module blockquote.userstuff").first() ?? doc.select("div#intro blockquote.userstuff").first())?.html()
+            let rulesHTML = try doc.select("div#rules blockquote.userstuff, div.collection.rules.module blockquote.userstuff").first()?.html()
+            let faqHTML = try doc.select("div#faq blockquote.userstuff, div.collection.faq.module blockquote.userstuff").first()?.html()
             
             let parenRegex = try? NSRegularExpression(pattern: #"\(([\d,]+)\)"#)
             func parseStat(for path: String) -> Int {
@@ -169,7 +169,7 @@ public extension AO3Parser {
     // MARK: - User Collection Items Parser (/users/:username/collection_items)
 
     static func parseUserCollectionItems(html: String) throws -> [AO3CollectionItem] {
-        try parseElements(html: html, selector: "ul.collection.item.index > li, ol.index > li.collection.item") { element in
+        try parseElements(html: html, selector: "ul.index.group > li.collection.item, ul.collection.item.index > li, ol.index > li.collection.item") { element in
             guard let statusSelect = try element.select("select[name*='collection_items['][name*='user_approval_status']").first(),
                   let selectName = try? statusSelect.attr("name") else {
                 return nil

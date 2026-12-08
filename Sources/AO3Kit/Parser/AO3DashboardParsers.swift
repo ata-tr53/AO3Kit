@@ -36,19 +36,73 @@ public extension AO3Parser {
 
     static func parseRelatedWorks(html: String) throws -> [AO3RelatedWork] {
         try withDocument(html: html) { doc in
-            let dtElements = try doc.select("dl.index dt").array()
             var results: [AO3RelatedWork] = []
 
-            for (idx, dt) in dtElements.enumerated() {
+            func resolveURL(_ href: String?) -> URL? {
+                guard let href, !href.isEmpty else { return nil }
+                return URL(string: href.hasPrefix("http") ? href : "https://archiveofourown.org\(href)")
+            }
+
+            func extractRelatedID(in element: Element) -> Int? {
+                guard let relLink = try? element.select("a[href*='/related_works/'], form[action*='/related_works/']").first() else {
+                    return nil
+                }
+                let rawPath = (try? relLink.attr("href")).flatMap { $0.isEmpty ? nil : $0 }
+                    ?? (try? relLink.attr("action")) ?? ""
+                return rawPath.split(separator: "/").compactMap { Int($0) }.last
+            }
+
+            // 1. Translations tables (#translationsofme and #translationsbyme)
+            for (tableSelector, translationIsFirstColumn) in [("table#translationsofme tbody tr", true), ("table#translationsbyme tbody tr", false)] {
+                let rows = try doc.select(tableSelector).array()
+                for row in rows {
+                    let cells = try row.select("td").array()
+                    guard cells.count >= 2 else { continue }
+
+                    let workCell = translationIsFirstColumn ? cells[0] : cells[1]
+                    let parentCell = translationIsFirstColumn ? cells[1] : cells[0]
+
+                    let workLink = try workCell.select("a[href^='/works/']").first()
+                    let workTitle = (try? workLink?.text().trimmingCharacters(in: .whitespacesAndNewlines)) ?? ""
+                    guard !workTitle.isEmpty else { continue }
+
+                    let workURL = resolveURL(try? workLink?.attr("href"))
+                    let authorName = workCell.firstText("a[rel=author]") ?? parentCell.firstText("a[rel=author]")
+
+                    let parentLink = try parentCell.select("a[href^='/works/'], a[href^='/external_works/']").first()
+                    let parentTitle = try? parentLink?.text().trimmingCharacters(in: .whitespacesAndNewlines)
+                    let parentURL = resolveURL(try? parentLink?.attr("href"))
+
+                    let rowText = (try? row.text()) ?? ""
+                    let isApproved = !rowText.localizedCaseInsensitiveContains("approve")
+                    let relatedID = extractRelatedID(in: row) ?? (results.count + 1)
+
+                    results.append(
+                        AO3RelatedWork(
+                            id: relatedID,
+                            workTitle: workTitle,
+                            workURL: workURL,
+                            authorName: authorName,
+                            parentTitle: parentTitle,
+                            parentURL: parentURL,
+                            isTranslation: true,
+                            isApproved: isApproved
+                        )
+                    )
+                }
+            }
+
+            // 2. Inspired works (<dl class="inspired index group">)
+            let dtElements = try doc.select("dl.index dt").array()
+            for dt in dtElements {
                 let workLink = try dt.select("a[href^='/works/']").first()
                 let workTitle = (try? workLink?.text().trimmingCharacters(in: .whitespacesAndNewlines)) ?? ""
                 guard !workTitle.isEmpty else { continue }
 
-                let workHref = (try? workLink?.attr("href")) ?? ""
-                let workURL = workHref.isEmpty ? nil : URL(string: workHref.hasPrefix("http") ? workHref : "https://archiveofourown.org\(workHref)")
+                let workURL = resolveURL(try? workLink?.attr("href"))
                 let authorName = dt.firstText("a[rel=author]")
 
-                var relatedID = idx + 1
+                var relatedID = results.count + 1
                 var parentTitle: String? = nil
                 var parentURL: URL? = nil
                 var isTranslation = false
@@ -61,16 +115,11 @@ public extension AO3Parser {
 
                     if let parentLink = try dd.select("a[href^='/works/'], a[href^='/external_works/']").first() {
                         parentTitle = try? parentLink.text().trimmingCharacters(in: .whitespacesAndNewlines)
-                        if let pHref = try? parentLink.attr("href"), !pHref.isEmpty {
-                            parentURL = URL(string: pHref.hasPrefix("http") ? pHref : "https://archiveofourown.org\(pHref)")
-                        }
+                        parentURL = resolveURL(try? parentLink.attr("href"))
                     }
 
-                    if let relLink = try dd.select("a[href*='/related_works/'], form[action*='/related_works/']").first() {
-                        let rawPath = (try? relLink.attr("href")).flatMap { $0.isEmpty ? nil : $0 }
-                            ?? (try? relLink.attr("action")) ?? ""
-                        let digits = rawPath.split(separator: "/").compactMap { Int($0) }.last
-                        if let digits { relatedID = digits }
+                    if let parsedID = extractRelatedID(in: dd) {
+                        relatedID = parsedID
                     }
                 }
 
@@ -95,8 +144,9 @@ public extension AO3Parser {
     // MARK: - Co-Creator Requests Parser (/users/:username/creatorships)
 
     static func parseCoCreatorRequests(html: String) throws -> [AO3CoCreatorRequest] {
-        try parseElements(html: html, selector: "ol.creatorship.index li, ul.creatorship.index li, table#creatorships tbody tr") { element in
-            guard let idVal = element.firstAttr("input[type=checkbox][name='selected[]']", "value")
+        try parseElements(html: html, selector: "fieldset.creatorships table tr:has(td), ol.creatorship.index li, ul.creatorship.index li, table#creatorships tbody tr") { element in
+            guard let idVal = element.firstAttr("input[type=checkbox][name*='selected']", "value")
+                ?? element.firstAttr("input[type=checkbox]", "value")
                 ?? element.firstAttr("input[name*='creatorship']", "value"),
                   let id = Int(idVal) else {
                 return nil
@@ -107,8 +157,11 @@ public extension AO3Parser {
             let href = (try? creationLink?.attr("href")) ?? ""
             let url = href.isEmpty ? nil : URL(string: href.hasPrefix("http") ? href : "https://archiveofourown.org\(href)")
 
+            let cells = (try? element.select("td").array()) ?? []
             let creationType: String
-            if href.contains("/series/") {
+            if cells.count >= 2, let typeCell = try? cells[1].text().trimmingCharacters(in: .whitespacesAndNewlines), !typeCell.isEmpty {
+                creationType = typeCell
+            } else if href.contains("/series/") {
                 creationType = "Series"
             } else if href.contains("/chapters/") {
                 creationType = "Chapter"
@@ -117,6 +170,7 @@ public extension AO3Parser {
             }
 
             let pseudName = element.firstText("a[href*='/pseuds/']")
+                ?? (cells.count >= 3 ? (try? cells[2].text().trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } : nil)
 
             return AO3CoCreatorRequest(
                 id: id,

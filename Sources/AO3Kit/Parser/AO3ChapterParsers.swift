@@ -21,15 +21,16 @@ public extension AO3Parser {
             
             let summary = extractText(from: try doc.select("div#summary blockquote.userstuff").first())
             let notes = extractText(from: try doc.select("div#notes blockquote.userstuff").first())
-            let endNotes = extractText(from: try doc.select("div#chapter_endnotes blockquote.userstuff, div#work_endnotes blockquote.userstuff").first())
+            let endNotes = extractText(from: try doc.select("div.end.notes.module[id^='chapter_'] blockquote.userstuff, div.chapter div.end.notes blockquote.userstuff, div#work_endnotes blockquote.userstuff").first())
             
-            var authors = parseAuthorLinks(in: doc, selector: "div.chapter.preface.group h3.byline.heading a[rel=author]")
+            var authors = parseAuthorLinks(in: doc, selector: "div.chapter.preface.group h4.heading.byline a[rel=author], div.chapter.preface.group h3.byline.heading a[rel=author]")
             if authors.isEmpty {
                 authors = parseAuthorLinks(in: doc, selector: "h3.byline.heading a[rel=author]")
             }
             
             let contentElement = try doc.select("div.userstuff[role=article]").first()
                               ?? doc.select("div#chapters div.userstuff").first()
+            try contentElement?.select("h3.landmark.heading").remove()
             
             return AO3Chapter(
                 id: chapterLink.id,

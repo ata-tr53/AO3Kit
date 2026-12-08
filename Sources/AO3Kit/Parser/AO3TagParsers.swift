@@ -20,12 +20,14 @@ public extension AO3Parser {
             let fullIntro = summaryParagraphs.joined(separator: " ")
 
             var category: String? = nil
-            if let range = fullIntro.range(of: #"belongs to the ([^.]+?) category"#, options: .regularExpression) {
-                let match = String(fullIntro[range])
-                    .replacingOccurrences(of: "belongs to the ", with: "")
-                    .replacingOccurrences(of: " category", with: "")
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                if !match.isEmpty { category = match }
+            if let range = fullIntro.range(of: #"belongs to the ([^.]+?) category"#, options: [.regularExpression, .caseInsensitive]) {
+                let matched = String(fullIntro[range])
+                if let prefixRange = matched.range(of: "belongs to the ", options: .caseInsensitive),
+                   let suffixRange = matched.range(of: " category", options: [.caseInsensitive, .backwards]) {
+                    let value = String(matched[prefixRange.upperBound..<suffixRange.lowerBound])
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !value.isEmpty { category = value }
+                }
             }
 
             let isCanonical = fullIntro.contains("common tag") || fullIntro.contains("canonical")
@@ -37,8 +39,10 @@ public extension AO3Parser {
             let subTags = doc.texts("div.sub.listbox ul.tags a.tag")
 
             var childCategories: [String: [String]] = [:]
-            for childBox in try doc.select("div.child.listbox").array() {
-                if let heading = childBox.firstText("h3.heading, h4.heading") {
+            let nestedChildBoxes = try doc.select("div.child.listbox > div.listbox").array()
+            let childBoxes = nestedChildBoxes.isEmpty ? (try doc.select("div.child.listbox").array()) : nestedChildBoxes
+            for childBox in childBoxes {
+                if let heading = childBox.firstText("h4.heading, h3.heading") {
                     let tags = childBox.texts("ul.tags a.tag")
                     if !tags.isEmpty {
                         childCategories[heading] = tags

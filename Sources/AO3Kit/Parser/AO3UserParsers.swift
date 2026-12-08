@@ -102,7 +102,7 @@ public extension AO3Parser {
                   let authorLink = parseAuthorLink(from: nameLink) else {
                 return nil
             }
-            let workCountText = element.firstText("h5.heading a[href$='/works']")?.replacingOccurrences(of: " works", with: "")
+            let workCountText = element.firstText("h5.heading a[href$='/works']")?.replacingOccurrences(of: " works", with: "").replacingOccurrences(of: " work", with: "")
             return AO3AuthorPseudLink(
                 username: authorLink.id,
                 pseudName: authorLink.displayedName,
@@ -154,8 +154,8 @@ public extension AO3Parser {
 
     static func parseProfileDraft(from html: String) throws -> AO3ProfileDraft {
         try withDocument(html: html) { doc in
-            let title = doc.firstAttr("input[name='profile_attributes[title]']", "value") ?? ""
-            let aboutMe = (try? doc.select("textarea[name='profile_attributes[about_me]']").first()?.text()) ?? ""
+            let title = doc.firstAttr("input[name='profile[title]'], input[name='profile_attributes[title]']", "value") ?? ""
+            let aboutMe = (try? doc.select("textarea[name='profile[about_me]'], textarea[name='profile_attributes[about_me]']").first()?.text()) ?? ""
             return AO3ProfileDraft(title: title, aboutMe: aboutMe)
         }
     }

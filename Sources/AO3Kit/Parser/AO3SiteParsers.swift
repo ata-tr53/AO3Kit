@@ -29,7 +29,10 @@ public extension AO3Parser {
             let contentHTML = (try? doc.select("div.userstuff, div.faq").first()?.html()) ?? ""
 
             var questions: [AO3FAQQuestion] = []
-            let headings = (try? doc.select("div.userstuff h3[id], div.faq h3[id]").array()) ?? []
+            let faqHeadings = (try? doc.select("div#faq h3[id]").array()) ?? []
+            let headings = faqHeadings.isEmpty
+                ? ((try? doc.select("div.userstuff h3[id]:not(#toc-nav-heading), div.faq h3[id]").array()) ?? [])
+                : faqHeadings
             for heading in headings {
                 let qID = heading.id()
                 let qText = (try? heading.text().trimmingCharacters(in: .whitespacesAndNewlines)) ?? ""
@@ -55,13 +58,15 @@ public extension AO3Parser {
     }
 
     static func parseKnownIssues(html: String) throws -> [AO3KnownIssue] {
-        try parseElements(html: html, selector: "div.known.issues.module, div.admin.module, div#main div.userstuff") { element in
-            let headingLink = try? element.select("h3.heading a[href^='/known_issues/'], h2.heading a[href^='/known_issues/']").first()
+        try parseElements(html: html, selector: "div.admin.userstuff, div.known.issues.module, div.admin.module, div#main div.userstuff") { element in
+            let headingLink = try? element.select("h4.heading a[href^='/known_issues/'], h3.heading a[href^='/known_issues/'], h2.heading a[href^='/known_issues/']").first()
             let href = (try? headingLink?.attr("href")) ?? ""
             let id = href.split(separator: "/").last.flatMap { Int($0) } ?? 0
+            let headingText = element.firstText("h4.heading, h3.heading, h2.heading")
             let title = (try? headingLink?.text().trimmingCharacters(in: .whitespacesAndNewlines))
-                ?? element.firstText("h3.heading, h2.heading") ?? "Known Issues"
+                ?? headingText ?? "Known Issues"
             let date = element.firstText("p.datetime")
+                ?? headingText.flatMap { $0.hasPrefix("Updated ") ? String($0.dropFirst("Updated ".count)).trimmingCharacters(in: .whitespacesAndNewlines) : nil }
             let contentHTML = (try? element.select("div.userstuff").first()?.html())
                 ?? (try? element.html()) ?? ""
 

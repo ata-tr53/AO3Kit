@@ -48,7 +48,7 @@ public extension AO3Parser {
         let notes = extractText(from: try userModule?.select("blockquote.notes").first())
         let (visibility, isRec) = try parseBookmarkFlags(in: element)
         let customTags = userModule?.texts("ul.meta.tags a.tag") ?? []
-        let collections = userModule.map { parseCollectionLinks(in: $0, selector: "ul.meta.collections a") } ?? []
+        let collections = userModule.map { parseCollectionLinks(in: $0, selector: "ul.meta.commas:not(.tags) a, ul.meta.collections a") } ?? []
         
         return AO3FicBookmark(
             id: id,
