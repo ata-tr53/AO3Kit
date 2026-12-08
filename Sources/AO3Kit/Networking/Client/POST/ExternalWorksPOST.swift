@@ -56,7 +56,6 @@ internal extension AO3Client {
             URLQueryItem(name: "external_work[rating_string]", value: externalWork.rating.ao3FormString),
             URLQueryItem(name: "external_work[relationship_string]", value: externalWork.relationships.joined(separator: ", ")),
             URLQueryItem(name: "external_work[character_string]", value: externalWork.characters.joined(separator: ", ")),
-            URLQueryItem(name: "external_work[freeform_string]", value: externalWork.additionalTags.joined(separator: ", ")),
             URLQueryItem(name: "bookmark[pseud_id]", value: String(pseudID)),
             URLQueryItem(name: "bookmark[bookmarker_notes]", value: bookmark.notes),
             URLQueryItem(name: "bookmark[tag_string]", value: bookmark.tags.joined(separator: ", ")),

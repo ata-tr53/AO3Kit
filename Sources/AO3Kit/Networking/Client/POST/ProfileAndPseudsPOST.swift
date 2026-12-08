@@ -67,8 +67,6 @@ internal extension AO3Client {
                 URLQueryItem(name: "pseud[name]", value: draft.name),
                 URLQueryItem(name: "pseud[description]", value: draft.description),
                 URLQueryItem(name: "pseud[is_default]", value: draft.isDefault ? "1" : "0"),
-                URLQueryItem(name: "pseud[icon_alt_text]", value: draft.iconAltText),
-                URLQueryItem(name: "pseud[icon_comment_text]", value: draft.iconCommentText),
                 URLQueryItem(name: "commit", value: "Create")
             ]
         }
@@ -97,9 +95,7 @@ internal extension AO3Client {
                 URLQueryItem(name: "authenticity_token", value: csrfToken),
                 URLQueryItem(name: "pseud[name]", value: draft.name),
                 URLQueryItem(name: "pseud[description]", value: draft.description),
-                URLQueryItem(name: "pseud[is_default]", value: draft.isDefault ? "1" : "0"),
-                URLQueryItem(name: "pseud[icon_alt_text]", value: draft.iconAltText),
-                URLQueryItem(name: "pseud[icon_comment_text]", value: draft.iconCommentText)
+                URLQueryItem(name: "pseud[is_default]", value: draft.isDefault ? "1" : "0")
             ]
             if draft.deleteIcon {
                 items.append(URLQueryItem(name: "pseud[delete_icon]", value: "1"))

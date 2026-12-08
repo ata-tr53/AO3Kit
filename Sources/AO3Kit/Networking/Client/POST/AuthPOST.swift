@@ -135,7 +135,7 @@ internal extension AO3Client {
         let username = try await resolveCurrentUsername()
         
         guard let historyURL = AO3Endpoint.user(username: username, route: .history(showToRead: false)).url(),
-              let postURL = AO3Endpoint.user(username: username, route: .clearHistory).url() else {
+              let postURL = AO3Endpoint.user(username: username, route: .clearHistoryAction).url() else {
             throw AO3ClientError.invalidURL
         }
         

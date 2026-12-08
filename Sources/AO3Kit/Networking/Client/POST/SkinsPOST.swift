@@ -220,16 +220,20 @@ internal extension AO3Client {
         var items: [URLQueryItem] = [
             URLQueryItem(name: "utf8", value: "✓"),
             URLQueryItem(name: "authenticity_token", value: csrfToken),
-            URLQueryItem(name: "skin[type]", value: draft.type == .work ? "WorkSkin" : "Skin"),
             URLQueryItem(name: "skin[title]", value: draft.title),
             URLQueryItem(name: "skin[description]", value: draft.description),
             URLQueryItem(name: "skin[css]", value: draft.css),
-            URLQueryItem(name: "skin[public]", value: draft.isPublic ? "1" : "0"),
             URLQueryItem(name: "skin[role]", value: draft.role)
         ]
 
         if isEditing {
             items.insert(URLQueryItem(name: "_method", value: "patch"), at: 1)
+        } else {
+            items.append(URLQueryItem(name: "skin_type", value: draft.type == .work ? "WorkSkin" : "Skin"))
+        }
+
+        if draft.isPublic {
+            items.append(URLQueryItem(name: "skin[public]", value: "1"))
         }
 
         for media in draft.media {

@@ -178,17 +178,23 @@ internal extension AO3Client {
             throw AO3ClientError.invalidURL
         }
 
-        let responseHTML = try await performAuthenticatedFormPost(
+        let listHTML = try await performRequest(url: listURL)
+        let csrfToken = try AO3Parser.parseCSRFToken(from: listHTML)
+        guard let invitationID = try AO3Parser.parseFirstUnsentInvitationID(from: listHTML) else {
+            throw AO3ClientError.noDataFound
+        }
+
+        let responseHTML = try await performFormPost(
             url: postURL,
-            tokenFallbackURL: listURL
-        ) { csrfToken in
-            [
+            formItems: [
                 URLQueryItem(name: "utf8", value: "✓"),
                 URLQueryItem(name: "authenticity_token", value: csrfToken),
+                URLQueryItem(name: "invitation[id]", value: invitationID),
                 URLQueryItem(name: "invitation[invitee_email]", value: email),
-                URLQueryItem(name: "commit", value: "Send")
-            ]
-        }
+                URLQueryItem(name: "commit", value: "Send Invitation")
+            ],
+            referer: listURL
+        )
 
         if responseHTML.contains("errorExplanation") {
             throw AO3ClientError.invalidData

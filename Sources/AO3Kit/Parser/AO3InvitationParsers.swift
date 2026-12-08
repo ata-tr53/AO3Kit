@@ -83,4 +83,18 @@ public extension AO3Parser {
             )
         }
     }
+
+    internal static func parseFirstUnsentInvitationID(from html: String) throws -> String? {
+        try withDocument(html: html) { doc in
+            if let checked = try doc.select("input[name='invitation[id]'][checked]").first(),
+               let val = try? checked.attr("value"), !val.isEmpty {
+                return val
+            }
+            if let first = try doc.select("input[name='invitation[id]']").first(),
+               let val = try? first.attr("value"), !val.isEmpty {
+                return val
+            }
+            return nil
+        }
+    }
 }

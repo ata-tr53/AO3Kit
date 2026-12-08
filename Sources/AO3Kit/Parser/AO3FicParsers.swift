@@ -295,7 +295,7 @@ public extension AO3Parser {
                 "form[action^='/works/']"
             ]
             for selector in selectors {
-                if let el = try doc.select(selector).first() {
+                for el in try doc.select(selector).array() {
                     let raw = (try? el.attr("href")).flatMap { $0.isEmpty ? nil : $0 }
                         ?? (try? el.attr("action")) ?? ""
                     let parts = raw.split(separator: "/")
