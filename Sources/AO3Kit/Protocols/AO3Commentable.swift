@@ -75,7 +75,7 @@ public enum AO3CommentTarget: Sendable, Equatable, Hashable, Codable {
         case .adminPost(let id):
             return .news(id: id, route: .main)
         case .comment(let id):
-            return .commentThread(id: id)
+            return .comments(.replies(commentID: id, action: .new))
         case .tag(let name):
             return .tag(name: name, route: .comments)
         }

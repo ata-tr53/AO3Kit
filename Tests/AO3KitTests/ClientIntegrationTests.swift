@@ -261,8 +261,9 @@ struct ClientIntegrationTests {
 
     // MARK: - AO3CommentsAPI Polymorphic Targets
 
-    @Test("Posts guest comments to admin posts and comment replies via client.comments")
+    @Test("Posts guest and authenticated comments/replies to admin posts and comment threads via client.comments")
     func commentsPolymorphicTargets() async throws {
+        let fetchedPaths = Mutex<[String]>([])
         let postedPaths = Mutex<[String]>([])
 
         let session = AO3Session.makeMock { request in
@@ -271,7 +272,13 @@ struct ClientIntegrationTests {
                 let responseHTML = "<html><body><li class=\"comment\" id=\"comment_999\">ok</li></body></html>"
                 return (Data(responseHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
             }
-            let csrfHTML = "<html><head><meta name=\"csrf-token\" content=\"comment-token\" /></head><body></body></html>"
+            let path = request.url?.path ?? ""
+            fetchedPaths.withLock { $0.append(path) }
+            // Only /comments/:id/comments/new renders the reply form with comment[pseud_id]
+            let pseudInput = path == "/comments/999/comments/new"
+                ? "<input type=\"hidden\" name=\"comment[pseud_id]\" value=\"42\" />"
+                : ""
+            let csrfHTML = "<html><head><meta name=\"csrf-token\" content=\"comment-token\" /></head><body>\(pseudInput)</body></html>"
             return (Data(csrfHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
         }
 
@@ -295,7 +302,17 @@ struct ClientIntegrationTests {
         )
         #expect(replyID == 999)
 
-        #expect(postedPaths.withLock { $0 } == ["/admin_posts/55/comments", "/comments/999/comments"])
+        // Authenticated reply must fetch /comments/999/comments/new to obtain comment[pseud_id]
+        client.cachedUsername = "test_reader"
+        let authReplyID = try await client.comments.post(
+            on: .comment(id: 999),
+            content: "Authenticated reply!",
+            as: .defaultPseud
+        )
+        #expect(authReplyID == 999)
+
+        #expect(fetchedPaths.withLock { $0 }.contains("/comments/999/comments/new"))
+        #expect(postedPaths.withLock { $0 } == ["/admin_posts/55/comments", "/comments/999/comments", "/comments/999/comments"])
     }
 
     // MARK: - AO3BookmarksAPI Short Previews Across All Bookmarkable Targets

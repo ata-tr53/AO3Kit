@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Batch Work, Series & Pseud-Scoped Orphaning:** Added `client.works.orphan(ids:useDefaultPseud:pseudID:)`, `client.series.orphan(id:useDefaultPseud:pseudID:)` (plus `AO3SeriesModel` overload), and optional `pseudID:` scoping across all `orphan` overloads.
 
 ### Fixed
+- **Authenticated Comment Replies Form Endpoint:** Fixed `AO3CommentTarget.comment(id:).commentHostEndpoint` to target `/comments/:id/comments/new` instead of `/comments/:id` (`comments/show.html.erb` does not render `_comment_form`), preventing `AO3ClientError.pseudNotFound` when posting authenticated replies.
 - **Work Orphaning Form Parameter:** Fixed `orphanWork` to submit `work_ids[]` instead of singular `work_id`, matching AO3's `OrphansController#load_orphans` (`params[:work_ids]`), and added detection for AO3's orphan permission/missing-target flash error messages.
 
 ### Deprecated
