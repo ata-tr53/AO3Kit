@@ -668,12 +668,13 @@ public struct AO3WorksAPI: Sendable {
         try await client.fetchExternalWork(id: id, fallbackStrategy: fallbackStrategy)
     }
 
-    /// Creates an external work bookmark on AO3 (`POST /external_works`).
+    /// Creates an external work bookmark on AO3 (`POST /bookmarks` via `/external_works/new`).
+    @available(*, deprecated, message: "Use `client.bookmarks.createExternalWorkBookmark(externalWork:bookmark:)` instead.")
     public func createExternalWorkBookmark(
         externalWork: AO3ExternalWorkDraft,
         bookmark: AO3BookmarkDraft = AO3BookmarkDraft()
     ) async throws {
-        try await client.createExternalWorkBookmark(externalWork: externalWork, bookmark: bookmark)
+        try await client.bookmarks.createExternalWorkBookmark(externalWork: externalWork, bookmark: bookmark)
     }
 
     // MARK: - AsyncSequence Pagination

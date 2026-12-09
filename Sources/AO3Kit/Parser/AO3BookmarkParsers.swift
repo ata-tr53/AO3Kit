@@ -63,9 +63,11 @@ public extension AO3Parser {
         )
     }
     
-    // MARK: - Work Bookmarks Parser
-    
-    static func parseWorkBookmarks(html: String) throws -> [AO3BookmarkPreview] {
+    // MARK: - Short Bookmark Previews Parser (Work, Series, External Work)
+
+    /// Parses short bookmark previews (`li.user.short.blurb`) rendered on `/works/:id/bookmarks`,
+    /// `/series/:id/bookmarks`, and `/external_works/:id/bookmarks`.
+    static func parseBookmarkPreviews(html: String) throws -> [AO3BookmarkPreview] {
         try parseElements(html: html, selector: "li.user.short.blurb") { element in
             let user = parseAuthorLink(from: try element.select("h5.byline.heading a").first())
                 ?? AO3AuthorLink(id: "Unknown", pseudID: "Unknown", displayedName: "Unknown")
@@ -84,6 +86,11 @@ public extension AO3Parser {
                 notes: notes
             )
         }
+    }
+
+    @available(*, deprecated, renamed: "parseBookmarkPreviews(html:)")
+    static func parseWorkBookmarks(html: String) throws -> [AO3BookmarkPreview] {
+        try parseBookmarkPreviews(html: html)
     }
     
     private static func parseBookmarkFlags(in element: Element) throws -> (visibility: AO3BookmarkVisibility, isRec: Bool) {

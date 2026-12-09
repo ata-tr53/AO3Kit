@@ -24,6 +24,17 @@ public enum AO3BookmarkTarget: Sendable, Equatable, Hashable {
         .externalWork(id: work.id)
     }
 
+    internal var bookmarksEndpoint: AO3Endpoint {
+        switch self {
+        case .work(let id):
+            return .work(id: id, route: .bookmarks)
+        case .series(let id):
+            return .series(id: id, route: .bookmarks)
+        case .externalWork(let id):
+            return .externalWork(.bookmarks(externalWorkID: id, action: .index))
+        }
+    }
+
     internal var newFormEndpoint: AO3Endpoint {
         switch self {
         case .work(let id):

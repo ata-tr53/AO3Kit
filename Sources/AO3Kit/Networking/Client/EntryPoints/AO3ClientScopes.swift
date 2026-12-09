@@ -17,7 +17,7 @@ public extension AO3Client {
     /// Fetching kudos lists and leaving kudos on works and admin posts.
     var kudos: AO3KudosAPI { AO3KudosAPI(client: self) }
     
-    /// Full fic bookmarks across users, collections, tags, and series, plus work bookmark previews.
+    /// Full bookmarks across users, collections, tags, and search, plus short bookmark previews and bookmark CRUD across works, series, and external works.
     var bookmarks: AO3BookmarksAPI { AO3BookmarksAPI(client: self) }
     
     /// Public user profiles, pseuds, and user series.
@@ -145,14 +145,16 @@ public enum AO3WorkSource: Sendable, Equatable {
     public static func language(_ language: AO3Language) -> Self { .language(id: language.id) }
 }
 
-/// Sources that return paginated lists of `AO3FicBookmark`.
+/// Sources that return paginated lists of full `AO3FicBookmark` blurbs.
 public enum AO3BookmarkSource: Sendable, Equatable {
     case recent
     case user(username: String, filter: AO3BookmarkSearchFilter? = nil)
     case pseud(username: String, pseud: String, filter: AO3BookmarkSearchFilter? = nil)
     case collection(id: String, filter: AO3BookmarkSearchFilter? = nil)
     case tag(name: String, filter: AO3BookmarkSearchFilter? = nil)
+    @available(*, deprecated, message: "`/series/:id/bookmarks` renders short bookmark previews (`AO3BookmarkPreview`). Use `client.bookmarks.previewsPage(for: .series(id:))` instead.")
     case series(id: Int)
+    @available(*, deprecated, message: "`/external_works/:id/bookmarks` renders short bookmark previews (`AO3BookmarkPreview`). Use `client.bookmarks.previewsPage(for: .externalWork(id:))` instead.")
     case externalWork(id: Int)
     case search(filter: AO3BookmarkSearchFilter)
     
@@ -211,6 +213,7 @@ public enum AO3BookmarkSource: Sendable, Equatable {
     public static func collection<Collection: AO3CollectionModel>(_ collection: Collection, filter: AO3BookmarkSearchFilter? = nil) -> Self {
         .collection(id: collection.id, filter: filter)
     }
+    @available(*, deprecated, message: "`/series/:id/bookmarks` renders short bookmark previews (`AO3BookmarkPreview`). Use `client.bookmarks.previewsPage(for:)` instead.")
     public static func series<Series: AO3SeriesModel>(_ series: Series) -> Self { .series(id: series.id) }
     public static func tag<Tag: AO3TagModel>(_ tag: Tag, filter: AO3BookmarkSearchFilter? = nil) -> Self {
         .tag(name: tag.tagName, filter: filter)

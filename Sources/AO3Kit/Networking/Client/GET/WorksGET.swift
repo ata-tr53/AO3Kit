@@ -133,33 +133,55 @@ internal extension AO3Client {
     
     //-----------------------------------------------------------------------------------
     
-    // MARK: - Work Bookmarks API
-    
+    // MARK: - Bookmark Previews API (Work, Series, External Work)
+
+    func fetchBookmarkPreviewsPage(
+        for target: AO3BookmarkTarget,
+        page: Int = 1,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3BookmarkPreview>> {
+        try await self.fetchPaginated(
+            endpoint: target.bookmarksEndpoint,
+            page: page,
+            fallbackStrategy: fallbackStrategy,
+            parser: AO3Parser.parseBookmarkPreviews
+        )
+    }
+
+    func fetchAllBookmarkPreviews(
+        for target: AO3BookmarkTarget,
+        maxPages: AO3PageLimit = .pages(10),
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
+        progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
+    ) async throws -> AO3Loaded<[AO3BookmarkPreview]> {
+        try await self.fetchAllItems(
+            endpoint: target.bookmarksEndpoint,
+            maxPages: maxPages,
+            progressHandler: progressHandler,
+            fallbackStrategy: fallbackStrategy,
+            parser: AO3Parser.parseBookmarkPreviews
+        )
+    }
+
     func fetchWorkBookmarksPage(
         for workID: Int,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3BookmarkPreview>> {
-        return try await self.fetchPaginated(
-            endpoint: .work(id: workID, route: .bookmarks),
-            page: page,
-            fallbackStrategy: fallbackStrategy,
-            parser: AO3Parser.parseWorkBookmarks
-        )
+        try await fetchBookmarkPreviewsPage(for: .work(id: workID), page: page, fallbackStrategy: fallbackStrategy)
     }
-    
+
     func fetchAllWorkBookmarks(
         for workID: Int,
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> AO3Loaded<[AO3BookmarkPreview]> {
-        return try await self.fetchAllItems(
-            endpoint: .work(id: workID, route: .bookmarks),
+        try await fetchAllBookmarkPreviews(
+            for: .work(id: workID),
             maxPages: maxPages,
-            progressHandler: progressHandler,
             fallbackStrategy: fallbackStrategy,
-            parser: AO3Parser.parseWorkBookmarks
+            progressHandler: progressHandler
         )
     }
 

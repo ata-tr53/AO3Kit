@@ -298,6 +298,53 @@ struct ClientIntegrationTests {
         #expect(postedPaths.withLock { $0 } == ["/admin_posts/55/comments", "/comments/999/comments"])
     }
 
+    // MARK: - AO3BookmarksAPI Short Previews Across All Bookmarkable Targets
+
+    @Test("Fetches short bookmark previews for works, series, and external works via client.bookmarks.previewsPage")
+    func bookmarkPreviewsAcrossTargets() async throws {
+        let requestedPaths = Mutex<[String]>([])
+
+        let shortBlurbHTML = """
+        <html><body><div id="main">
+          <ol class="bookmark index group">
+            <li class="user short blurb group" role="article">
+              <div class="header module">
+                <h5 class="byline heading"><a href="/users/bookmarker/pseuds/bookmarker">bookmarker</a></h5>
+                <p class="datetime">09 Dec 2026</p>
+                <p class="status"><span class="rec" title="Rec"></span><span class="public" title="Public Bookmark"></span></p>
+              </div>
+              <blockquote class="userstuff summary"><p>Loved this!</p></blockquote>
+            </li>
+          </ol>
+        </div></body></html>
+        """
+
+        let session = AO3Session.makeMock { request in
+            requestedPaths.withLock { $0.append(request.url?.path ?? "") }
+            return (Data(shortBlurbHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+
+        let workPage = try await client.bookmarks.previewsPage(for: .work(id: 101))
+        let seriesPage = try await client.bookmarks.previewsPage(for: .series(id: 202))
+        let externalPage = try await client.bookmarks.previewsPage(for: .externalWork(id: 303))
+
+        #expect(workPage.value.items.count == 1)
+        #expect(seriesPage.value.items.first?.user.username == "bookmarker")
+        #expect(seriesPage.value.items.first?.isRec == true)
+        #expect(externalPage.value.items.first?.notes == "Loved this!")
+        #expect(requestedPaths.withLock { $0 } == [
+            "/works/101/bookmarks",
+            "/series/202/bookmarks",
+            "/external_works/303/bookmarks"
+        ])
+    }
+
     // MARK: - AO3PageSequence Lazy Pagination
 
     @Test("AO3PageSequence fetches lazily and stops immediately on break or maxPages")
