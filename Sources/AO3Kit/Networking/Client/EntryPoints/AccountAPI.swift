@@ -233,22 +233,42 @@ public struct AO3AccountAPI: Sendable {
         )
     }
     
-    /// Blocks an `AO3Blockable` user.
-    public func block<User: AO3Blockable>(_ target: User) async throws {
-        try await client.blockUser(target: target)
+    /// Blocks a user by username.
+    public func block(username: String) async throws {
+        try await client.blockUser(username: username)
     }
-    
-    /// Unblocks an `AO3Blockable` user.
+
+    /// Blocks any `AO3AuthorModel` user (e.g., `AO3AuthorLink`, `AO3AuthorPseudLink`, `AO3AuthorMetadata`, `AO3PersonSearchResult`).
+    public func block<User: AO3AuthorModel>(_ target: User) async throws {
+        try await client.blockUser(username: target.username)
+    }
+
+    /// Unblocks a user by their numeric block record ID.
+    public func unblock(id blockID: Int) async throws {
+        try await client.unblockUser(id: blockID)
+    }
+
+    /// Unblocks an `AO3Blockable` user using its stored `unblockActionID`.
     public func unblock<User: AO3Blockable>(_ target: User) async throws {
         try await client.unblockUser(target: target)
     }
-    
-    /// Mutes an `AO3Mutable` user.
-    public func mute<User: AO3Mutable>(_ target: User) async throws {
-        try await client.muteUser(target: target)
+
+    /// Mutes a user by username.
+    public func mute(username: String) async throws {
+        try await client.muteUser(username: username)
     }
-    
-    /// Unmutes an `AO3Mutable` user.
+
+    /// Mutes any `AO3AuthorModel` user (e.g., `AO3AuthorLink`, `AO3AuthorPseudLink`, `AO3AuthorMetadata`, `AO3PersonSearchResult`).
+    public func mute<User: AO3AuthorModel>(_ target: User) async throws {
+        try await client.muteUser(username: target.username)
+    }
+
+    /// Unmutes a user by their numeric mute record ID.
+    public func unmute(id muteID: Int) async throws {
+        try await client.unmuteUser(id: muteID)
+    }
+
+    /// Unmutes an `AO3Mutable` user using its stored `unmuteActionID`.
     public func unmute<User: AO3Mutable>(_ target: User) async throws {
         try await client.unmuteUser(target: target)
     }

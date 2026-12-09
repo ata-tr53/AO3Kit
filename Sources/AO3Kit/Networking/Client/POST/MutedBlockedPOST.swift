@@ -9,25 +9,24 @@ import Foundation
 import SwiftSoup
 
 internal extension AO3Client {
-    
-    private func executeActionViaConfirmPage(confirmURLString: String) async throws {
-        guard let confirmURL = URL(string: confirmURLString) else {
+
+    private func executeActionViaConfirmEndpoint(_ endpoint: AO3Endpoint) async throws {
+        guard let confirmURL = endpoint.url() else {
             throw AO3ClientError.invalidURL
         }
-        
+
         let html = try await performRequest(url: confirmURL, method: .get)
         let doc = try SwiftSoup.parse(html)
-        
+
         guard let form = try doc.select("form:has(input[name=authenticity_token])").first() else {
             throw AO3ClientError.invalidData
         }
-        
+
         let actionPath = try form.attr("action")
-        let actionURLString = actionPath.hasPrefix("http") ? actionPath : "https://archiveofourown.org" + (actionPath.hasPrefix("/") ? "" : "/") + actionPath
-        guard let actionURL = URL(string: actionURLString) else {
+        guard let actionURL = URL(string: actionPath, relativeTo: confirmURL)?.absoluteURL else {
             throw AO3ClientError.invalidURL
         }
-        
+
         var formItems: [URLQueryItem] = []
 
         for input in try form.select("input[type=hidden]").array() {
@@ -50,68 +49,58 @@ internal extension AO3Client {
             referer: confirmURL
         )
     }
-    
-    
-    
+
     // MARK: - Block / Unblock POST
-    
-    func blockUser<User: AO3Blockable>(target: User) async throws {
+
+    func blockUser(username targetUser: String) async throws {
         let currentUser = try await resolveCurrentUsername()
-        
+        try await executeActionViaConfirmEndpoint(
+            .user(username: currentUser, route: .confirmBlock(targetUsername: targetUser))
+        )
         await self.cache.invalidate(for: .user(username: currentUser, route: .blocked))
-        await self.cache.invalidate(for: .user(username: target.username, route: .profile), minimumRelation: .secondary)
-        
-        try await self.blockUser(currentUser: currentUser, targetUser: target.username)
+        await self.cache.invalidate(for: .user(username: targetUser, route: .profile), minimumRelation: .secondary)
     }
-    
+
+    func unblockUser(id actionID: Int, targetUsername: String? = nil) async throws {
+        let currentUser = try await resolveCurrentUsername()
+        try await executeActionViaConfirmEndpoint(
+            .user(username: currentUser, route: .confirmUnblock(id: actionID))
+        )
+        await self.cache.invalidate(for: .user(username: currentUser, route: .blocked))
+        if let targetUsername {
+            await self.cache.invalidate(for: .user(username: targetUsername, route: .profile), minimumRelation: .secondary)
+        }
+    }
+
     func unblockUser<User: AO3Blockable>(target: User) async throws {
         guard let actionID = target.unblockActionID else { throw AO3ClientError.invalidEndpoint }
-        let currentUser = try await resolveCurrentUsername()
-        
-        await self.cache.invalidate(for: .user(username: currentUser, route: .blocked))
-        await self.cache.invalidate(for: .user(username: target.username, route: .profile), minimumRelation: .secondary)
-        
-        try await self.unblockUser(currentUser: currentUser, actionID: actionID)
+        try await unblockUser(id: actionID, targetUsername: target.username)
     }
-    
-    private func blockUser(currentUser: String, targetUser: String) async throws {
-        let urlString = "https://archiveofourown.org/users/\(currentUser)/blocked/users/confirm_block?blocked_id=\(targetUser)"
-        try await executeActionViaConfirmPage(confirmURLString: urlString)
-    }
-    
-    private func unblockUser(currentUser: String, actionID: Int) async throws {
-        let urlString = "https://archiveofourown.org/users/\(currentUser)/blocked/users/\(actionID)/confirm_unblock"
-        try await executeActionViaConfirmPage(confirmURLString: urlString)
-    }
-    
+
     // MARK: - Mute / Unmute POST
-    
-    func muteUser<User: AO3Mutable>(target: User) async throws {
+
+    func muteUser(username targetUser: String) async throws {
         let currentUser = try await resolveCurrentUsername()
-        
+        try await executeActionViaConfirmEndpoint(
+            .user(username: currentUser, route: .confirmMute(targetUsername: targetUser))
+        )
         await self.cache.invalidate(for: .user(username: currentUser, route: .muted))
-        await self.cache.invalidate(for: .user(username: target.username, route: .profile), minimumRelation: .secondary)
-        
-        try await self.muteUser(currentUser: currentUser, targetUser: target.username)
+        await self.cache.invalidate(for: .user(username: targetUser, route: .profile), minimumRelation: .secondary)
     }
-    
+
+    func unmuteUser(id actionID: Int, targetUsername: String? = nil) async throws {
+        let currentUser = try await resolveCurrentUsername()
+        try await executeActionViaConfirmEndpoint(
+            .user(username: currentUser, route: .confirmUnmute(id: actionID))
+        )
+        await self.cache.invalidate(for: .user(username: currentUser, route: .muted))
+        if let targetUsername {
+            await self.cache.invalidate(for: .user(username: targetUsername, route: .profile), minimumRelation: .secondary)
+        }
+    }
+
     func unmuteUser<User: AO3Mutable>(target: User) async throws {
         guard let actionID = target.unmuteActionID else { throw AO3ClientError.invalidEndpoint }
-        let currentUser = try await resolveCurrentUsername()
-        
-        await self.cache.invalidate(for: .user(username: currentUser, route: .muted))
-        await self.cache.invalidate(for: .user(username: target.username, route: .profile), minimumRelation: .secondary)
-        
-        try await self.unmuteUser(currentUser: currentUser, actionID: actionID)
-    }
-    
-    private func muteUser(currentUser: String, targetUser: String) async throws {
-        let urlString = "https://archiveofourown.org/users/\(currentUser)/muted/users/confirm_mute?muted_id=\(targetUser)"
-        try await executeActionViaConfirmPage(confirmURLString: urlString)
-    }
-    
-    private func unmuteUser(currentUser: String, actionID: Int) async throws {
-        let urlString = "https://archiveofourown.org/users/\(currentUser)/muted/users/\(actionID)/confirm_unmute"
-        try await executeActionViaConfirmPage(confirmURLString: urlString)
+        try await unmuteUser(id: actionID, targetUsername: target.username)
     }
 }

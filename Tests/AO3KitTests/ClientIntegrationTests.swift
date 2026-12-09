@@ -403,6 +403,72 @@ struct ClientIntegrationTests {
         #expect(requests.contains { $0.method == "POST" && $0.url.contains("/users/test_reader/subscriptions/delete_all?type=works") })
     }
 
+    // MARK: - Muting & Blocking by Username, AO3AuthorModel & Record ID
+
+    @Test("Supports blocking/muting by username or AO3AuthorModel and unblocking/unmuting by ID via AO3Endpoint")
+    func mutingAndBlockingByUsernameAndID() async throws {
+        let capturedRequests = Mutex<[(method: String, url: String, body: String)]>([])
+
+        let session = AO3Session.makeMock { request in
+            let method = request.httpMethod?.uppercased() ?? "GET"
+            let urlStr = request.url?.absoluteString ?? ""
+            let body = Self.requestBodyString(from: request)
+            capturedRequests.withLock { $0.append((method, urlStr, body)) }
+
+            if method == "POST" {
+                return (Data("<html><body>Done</body></html>".utf8), Self.httpResponse(for: request, statusCode: 200))
+            }
+
+            let actionPath: String
+            let hiddenMethod: String
+            if urlStr.contains("confirm_block") {
+                actionPath = "/users/test_reader/blocked/users"
+                hiddenMethod = ""
+            } else if urlStr.contains("confirm_unblock") {
+                actionPath = "/users/test_reader/blocked/users/88"
+                hiddenMethod = "<input type=\"hidden\" name=\"_method\" value=\"delete\" />"
+            } else if urlStr.contains("confirm_mute") {
+                actionPath = "/users/test_reader/muted/users"
+                hiddenMethod = ""
+            } else {
+                actionPath = "/users/test_reader/muted/users/99"
+                hiddenMethod = "<input type=\"hidden\" name=\"_method\" value=\"delete\" />"
+            }
+
+            let confirmHTML = """
+            <html><body>
+              <form action="\(actionPath)" method="post">
+                \(hiddenMethod)
+                <input type="hidden" name="authenticity_token" value="mod-csrf" />
+                <input type="submit" name="commit" value="Confirm" />
+              </form>
+            </body></html>
+            """
+            return (Data(confirmHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+        client.cachedUsername = "test_reader"
+
+        let authorLink = AO3AuthorLink(id: "other_user", pseudID: "other_user", displayedName: "other_user")
+        try await client.account.block(authorLink)
+        try await client.account.unblock(id: 88)
+        try await client.account.mute(username: "noisy_user")
+        try await client.account.unmute(id: 99)
+
+        let requests = capturedRequests.withLock { $0 }
+        #expect(requests.contains { $0.method == "GET" && $0.url.contains("/users/test_reader/blocked/users/confirm_block?blocked_id=other_user") })
+        #expect(requests.contains { $0.method == "POST" && $0.url.hasSuffix("/users/test_reader/blocked/users") })
+        #expect(requests.contains { $0.method == "GET" && $0.url.contains("/users/test_reader/blocked/users/88/confirm_unblock") })
+        #expect(requests.contains { $0.method == "POST" && $0.url.hasSuffix("/users/test_reader/blocked/users/88") && $0.body.contains("_method=delete") })
+        #expect(requests.contains { $0.method == "GET" && $0.url.contains("/users/test_reader/muted/users/confirm_mute?muted_id=noisy_user") })
+        #expect(requests.contains { $0.method == "GET" && $0.url.contains("/users/test_reader/muted/users/99/confirm_unmute") })
+    }
+
     // MARK: - AO3PageSequence Lazy Pagination
 
     @Test("AO3PageSequence fetches lazily and stops immediately on break or maxPages")
