@@ -213,7 +213,52 @@ internal extension AO3Client {
         return try? AO3Parser.parseWorkIDFromResponse(html: responseHTML)
     }
 
-    func orphanWork(id workID: Int, useDefaultPseud: Bool) async throws {
+    func orphanWork(id workID: Int, useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
+        try await orphanWorks(ids: [workID], useDefaultPseud: useDefaultPseud, pseudID: pseudID)
+    }
+
+    func orphanWorks(ids workIDs: [Int], useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
+        guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
+        guard !workIDs.isEmpty else { throw AO3ClientError.invalidData }
+        guard let newOrphanURL = AO3Endpoint.orphan(.new).url(),
+              let postOrphanURL = AO3Endpoint.orphan(.index).url() else {
+            throw AO3ClientError.invalidURL
+        }
+
+        let responseHTML = try await performAuthenticatedFormPost(
+            url: postOrphanURL,
+            tokenFallbackURL: newOrphanURL
+        ) { csrfToken in
+            var items: [URLQueryItem] = [
+                URLQueryItem(name: "utf8", value: "✓"),
+                URLQueryItem(name: "authenticity_token", value: csrfToken),
+                URLQueryItem(name: "use_default", value: useDefaultPseud ? "true" : "false"),
+                URLQueryItem(name: "commit", value: "Yes, I'm sure")
+            ]
+            for workID in workIDs {
+                items.append(URLQueryItem(name: "work_ids[]", value: String(workID)))
+            }
+            if let pseudID {
+                items.append(URLQueryItem(name: "pseud_id", value: String(pseudID)))
+            }
+            return items
+        }
+
+        if responseHTML.contains("errorExplanation")
+            || responseHTML.contains("You don't have permission to orphan that!")
+            || responseHTML.contains("What did you want to orphan?") {
+            throw AO3ClientError.invalidData
+        }
+
+        for workID in workIDs {
+            await cache.invalidate(for: .work(id: workID, route: .main), minimumRelation: .secondary)
+        }
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .works), minimumRelation: .secondary)
+        }
+    }
+
+    func orphanSeries(id seriesID: Int, useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard let newOrphanURL = AO3Endpoint.orphan(.new).url(),
               let postOrphanURL = AO3Endpoint.orphan(.index).url() else {
@@ -224,20 +269,29 @@ internal extension AO3Client {
             url: postOrphanURL,
             tokenFallbackURL: newOrphanURL
         ) { csrfToken in
-            [
+            var items: [URLQueryItem] = [
                 URLQueryItem(name: "utf8", value: "✓"),
                 URLQueryItem(name: "authenticity_token", value: csrfToken),
-                URLQueryItem(name: "work_id", value: String(workID)),
+                URLQueryItem(name: "series_id", value: String(seriesID)),
                 URLQueryItem(name: "use_default", value: useDefaultPseud ? "true" : "false"),
                 URLQueryItem(name: "commit", value: "Yes, I'm sure")
             ]
+            if let pseudID {
+                items.append(URLQueryItem(name: "pseud_id", value: String(pseudID)))
+            }
+            return items
         }
 
-        if responseHTML.contains("errorExplanation") {
+        if responseHTML.contains("errorExplanation")
+            || responseHTML.contains("You don't have permission to orphan that!")
+            || responseHTML.contains("What did you want to orphan?") {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(for: .work(id: workID, route: .main), minimumRelation: .secondary)
+        await cache.invalidate(for: .series(id: seriesID, route: .main), minimumRelation: .secondary)
+        if let username = cachedUsername {
+            await cache.invalidate(for: .user(username: username, route: .series), minimumRelation: .secondary)
+        }
     }
 
     func removeWorkCreatorship(workID: Int) async throws {

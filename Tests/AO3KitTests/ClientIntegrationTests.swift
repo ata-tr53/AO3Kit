@@ -469,6 +469,42 @@ struct ClientIntegrationTests {
         #expect(requests.contains { $0.method == "GET" && $0.url.contains("/users/test_reader/muted/users/99/confirm_unmute") })
     }
 
+    // MARK: - Orphaning Works, Multiple Works & Series
+
+    @Test("Orphans works with work_ids[], series with series_id, and optional pseud_id")
+    func orphanWorksAndSeries() async throws {
+        let postedBodies = Mutex<[String]>([])
+
+        let session = AO3Session.makeMock { request in
+            if request.httpMethod?.uppercased() == "POST" {
+                let body = Self.requestBodyString(from: request)
+                postedBodies.withLock { $0.append(body) }
+                return (Data("<html><body>Orphaning was successful.</body></html>".utf8), Self.httpResponse(for: request, statusCode: 200))
+            }
+            let csrfHTML = "<html><head><meta name=\"csrf-token\" content=\"orphan-csrf\" /></head><body></body></html>"
+            return (Data(csrfHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+        client.cachedUsername = "test_author"
+
+        try await client.works.orphan(ids: [101, 202], useDefaultPseud: true, pseudID: 55)
+        try await client.series.orphan(id: 303, useDefaultPseud: false)
+
+        let bodies = postedBodies.withLock { $0 }
+        #expect(bodies.count == 2)
+        #expect(bodies[0].contains("work_ids%5B%5D=101") || bodies[0].contains("work_ids[]=101"))
+        #expect(bodies[0].contains("work_ids%5B%5D=202") || bodies[0].contains("work_ids[]=202"))
+        #expect(bodies[0].contains("pseud_id=55"))
+        #expect(bodies[0].contains("use_default=true"))
+        #expect(bodies[1].contains("series_id=303"))
+        #expect(bodies[1].contains("use_default=false"))
+    }
+
     // MARK: - AO3PageSequence Lazy Pagination
 
     @Test("AO3PageSequence fetches lazily and stops immediately on break or maxPages")

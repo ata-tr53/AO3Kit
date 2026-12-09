@@ -576,14 +576,26 @@ public struct AO3WorksAPI: Sendable {
         try await client.importWork(draft)
     }
 
-    /// Permanently orphans a work (`POST /orphans`). Pass `useDefaultPseud: true` to assign to `orphan_account` (removing your pseud), or `false` to keep a copy of your pseud attached to `orphan_account`.
-    public func orphan(id workID: Int, useDefaultPseud: Bool) async throws {
-        try await client.orphanWork(id: workID, useDefaultPseud: useDefaultPseud)
+    /// Permanently orphans a work (`POST /orphans`).
+    /// Pass `useDefaultPseud: true` to assign to `orphan_account` (removing your pseud), or `false` to keep a copy of your pseud attached to `orphan_account`.
+    /// Optionally pass `pseudID` to restrict orphaning to a single pseud.
+    public func orphan(id workID: Int, useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
+        try await client.orphanWork(id: workID, useDefaultPseud: useDefaultPseud, pseudID: pseudID)
     }
 
     /// Permanently orphans any `AO3FicModel`.
-    public func orphan<Fic: AO3FicModel>(_ fic: Fic, useDefaultPseud: Bool) async throws {
-        try await client.orphanWork(id: fic.id, useDefaultPseud: useDefaultPseud)
+    public func orphan<Fic: AO3FicModel>(_ fic: Fic, useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
+        try await client.orphanWork(id: fic.id, useDefaultPseud: useDefaultPseud, pseudID: pseudID)
+    }
+
+    /// Permanently orphans multiple works in a single request (`POST /orphans` with `work_ids[]`).
+    public func orphan(ids workIDs: [Int], useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
+        try await client.orphanWorks(ids: workIDs, useDefaultPseud: useDefaultPseud, pseudID: pseudID)
+    }
+
+    /// Permanently orphans multiple `AO3FicModel` works in a single request.
+    public func orphan<Fic: AO3FicModel>(_ fics: [Fic], useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
+        try await client.orphanWorks(ids: fics.map(\.id), useDefaultPseud: useDefaultPseud, pseudID: pseudID)
     }
 
     /// Removes the authenticated user as a co-creator from a work (`PATCH /works/:id/remove_user_creatorship`).

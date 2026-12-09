@@ -62,4 +62,16 @@ public struct AO3SeriesAPI: Sendable {
     public func removeCreatorship<Series: AO3SeriesModel>(_ series: Series) async throws {
         try await client.removeSeriesCreatorship(seriesID: series.id)
     }
+
+    /// Permanently orphans a series and its works (`POST /orphans` with `series_id`).
+    /// Pass `useDefaultPseud: true` to assign to `orphan_account` (removing your pseud), or `false` to keep a copy of your pseud attached to `orphan_account`.
+    /// Optionally pass `pseudID` to restrict orphaning to a single pseud.
+    public func orphan(id seriesID: Int, useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
+        try await client.orphanSeries(id: seriesID, useDefaultPseud: useDefaultPseud, pseudID: pseudID)
+    }
+
+    /// Permanently orphans any `AO3SeriesModel` and its works.
+    public func orphan<Series: AO3SeriesModel>(_ series: Series, useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
+        try await client.orphanSeries(id: series.id, useDefaultPseud: useDefaultPseud, pseudID: pseudID)
+    }
 }
