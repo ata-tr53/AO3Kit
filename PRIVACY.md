@@ -10,14 +10,14 @@ This document summarizes every external network destination and local storage me
 | --- | --- | --- |
 | `archiveofourown.org` | Primary AO3 web pages, search, downloads, authenticated actions, and AO3-hosted avatars/icons. | Core functionality. |
 | `otwstatus.org` | Operational status, uptime history, and incident checks via `client.status` and automatic outage culling. | Disable automatic checks by passing `cullRequestsOnOutage: false` to `AO3Client.init`. |
-| Third-party image hosts | Embedded artwork or external icons referenced inside AO3 works or profiles when fetched through `client.images`. | Block all non-AO3 image hosts by passing `restrictImagesToAO3Hosts: true` to `AO3Client.init`. |
+| Third-party image hosts | Embedded artwork or external icons referenced inside AO3 works or profiles when fetched through `client.images`. | Blocked by default (`restrictImagesToAO3Hosts: true`); pass `restrictImagesToAO3Hosts: false` to `AO3Client.init` to allow non-AO3 image hosts. |
 
 > **Note:** `AO3Client.dissect(url:)` recognizes official AO3 mirror domains (`archiveofourown.com`, `archiveofourown.net`, `archiveofourown.gay`, `ao3.org`, `archive.transformativeworks.org`, `insecure.archiveofourown.org`) locally without making network requests.
 
 ## Local Storage & Cookies
 
 * **Session Cookies (`HTTPCookieStorage`):** By default, `AO3Session.default` uses `HTTPCookieStorage.shared` so logged-in AO3 sessions persist across app launches. Apps requiring isolated or non-persistent sessions can pass `AO3Session.makeEphemeral()` (or a custom `cookieStorage` via `AO3Session.makeDefault(...)`). Calling `client.account.logout()` or `client.account.logoutFromServer()` clears AO3 cookies, cached CSRF tokens, and cached pages.
-* **Adult Content Bypass (`bypassAdultBlock`):** Defaults to `true` by appending `?view_adult=true` per request without writing a cookie. Setting `bypassAdultBlock = false` automatically removes any existing `view_adult` cookie from the client's `cookieStorage`.
+* **Adult Content Bypass (`bypassAdultBlock`):** Defaults to `false` and automatically removes any existing `view_adult` cookie from the client's `cookieStorage`. Setting `bypassAdultBlock = true` appends `?view_adult=true` per request without writing a cookie.
 * **Response Cache (`AO3Cache`):** Defaults to `.memoryOnly` (nothing written to disk). If configured with `.diskOnly` or `.both`, cached responses are written atomically with file protection (`completeFileProtectionUntilFirstUserAuthentication` on Apple platforms).
 * **Image Cache (`AO3ImageStore`):** Defaults to `.both` (memory + disk cache up to 100 MB) with atomic, file-protected writes. Pass `storageStrategy: .memoryOnly` to disable disk caching.
 

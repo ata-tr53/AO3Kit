@@ -604,9 +604,9 @@ struct ClientIntegrationTests {
         #expect(!hasAdultCookie())
     }
 
-    // MARK: - restrictImagesToAO3Hosts
+    // MARK: - restrictImagesToAO3Hosts & Default Safety Settings
 
-    @Test("Blocks external image hosts when restrictImagesToAO3Hosts is enabled")
+    @Test("Defaults to bypassAdultBlock=false and restrictImagesToAO3Hosts=true on both initializers and blocks external hosts")
     func restrictImagesToAO3Hosts() async throws {
         let requestCount = Mutex<Int>(0)
         let pngBytes = Data([0x89, 0x50, 0x4E, 0x47])
@@ -619,9 +619,19 @@ struct ClientIntegrationTests {
         let client = AO3Client(
             session: session,
             imageStore: AO3ImageStore(storageStrategy: .memoryOnly),
-            cullRequestsOnOutage: false,
-            restrictImagesToAO3Hosts: true
+            cullRequestsOnOutage: false
         )
+        #expect(client.bypassAdultBlock == false)
+        #expect(client.restrictImagesToAO3Hosts == true)
+
+        let convenienceClient = AO3Client(
+            session: session,
+            userAgent: "TestApp/1.0",
+            imageStore: AO3ImageStore(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+        #expect(convenienceClient.bypassAdultBlock == false)
+        #expect(convenienceClient.restrictImagesToAO3Hosts == true)
 
         let externalURL = Self.makeURL(host: "example.com", path: "/art.png")
         await #expect(throws: AO3ClientError.invalidURL) {

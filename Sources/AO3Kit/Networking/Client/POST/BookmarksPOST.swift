@@ -105,10 +105,7 @@ internal extension AO3Client {
             pseudID = context.defaultPseudID
         }
 
-        let actionURLString = context.actionPath.hasPrefix("http")
-            ? context.actionPath
-            : "https://archiveofourown.org\(context.actionPath)"
-        guard let postURL = URL(string: actionURLString) else {
+        guard let postURL = URL(string: context.actionPath, relativeTo: referer)?.absoluteURL else {
             throw AO3ClientError.invalidURL
         }
 

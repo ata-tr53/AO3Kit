@@ -62,14 +62,14 @@ public final class AO3Client: Sendable {
     /// Creates a new `AO3Client`.
     /// - Parameters:
     ///   - session: The `URLSession` used for network requests. Defaults to ``AO3Session/default``.
-    ///   - bypassAdultBlock: Defaults to `true` for convenience (appends `?view_adult=true` per request without injecting a cookie). Passing `false` clears any existing `view_adult` cookie for `archiveofourown.org` in `session`'s cookie storage so apps that present their own age or content-warning consent prompt can enforce the block reliably.
+    ///   - bypassAdultBlock: Defaults to `false` (clearing any existing `view_adult` cookie for `archiveofourown.org` in `session`'s cookie storage) so apps present their own age or content-warning consent prompt before opting in. Pass `true` (or set `bypassAdultBlock = true` later) to append `?view_adult=true` per request without injecting a cookie.
     ///   - cullRequestsOnOutage: When `true` (default), fails fast with `AO3ClientError.systemOutage` if AO3 is experiencing a known outage.
     ///   - maxAutomaticRetryAfter: Maximum `Retry-After` duration (in seconds) that `AO3Client` will automatically sleep and retry before throwing `AO3ClientError.rateLimited(retryAfter:)` (or `.httpStatus(503)`). Defaults to `30` seconds.
-    ///   - restrictImagesToAO3Hosts: When `true`, `client.images.data(for:)` rejects non-AO3 image hosts with `AO3ClientError.invalidURL`. Defaults to `false` so embedded third-party art continues to load.
+    ///   - restrictImagesToAO3Hosts: When `true` (default), `client.images.data(for:)` rejects non-AO3 image hosts with `AO3ClientError.invalidURL`. Pass `false` to allow loading embedded third-party artwork.
     public init(
         session: URLSession = AO3Session.default,
         userAgent: AO3UserAgent = .default,
-        bypassAdultBlock: Bool = true,
+        bypassAdultBlock: Bool = false,
         cache: AO3Cache = AO3Cache(
             storageStrategy: .memoryOnly,
             memoryCountLimit: 20
@@ -81,7 +81,7 @@ public final class AO3Client: Sendable {
         ),
         cullRequestsOnOutage: Bool = true,
         maxAutomaticRetryAfter: TimeInterval = 30,
-        restrictImagesToAO3Hosts: Bool = false
+        restrictImagesToAO3Hosts: Bool = true
     ) {
         let sessionConfig = session.configuration
         self.session = session
@@ -145,7 +145,7 @@ public final class AO3Client: Sendable {
     public convenience init(
         session: URLSession = AO3Session.default,
         userAgent: String,
-        bypassAdultBlock: Bool = true,
+        bypassAdultBlock: Bool = false,
         cache: AO3Cache = AO3Cache(
             storageStrategy: .memoryOnly,
             memoryCountLimit: 20
@@ -157,7 +157,7 @@ public final class AO3Client: Sendable {
         ),
         cullRequestsOnOutage: Bool = true,
         maxAutomaticRetryAfter: TimeInterval = 30,
-        restrictImagesToAO3Hosts: Bool = false
+        restrictImagesToAO3Hosts: Bool = true
     ) {
         self.init(
             session: session,

@@ -16,8 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dedicated `client.skins` Scope & Public Invite Queue on `client.site`:** Added `AO3SkinsAPI` (`client.skins`) for public/user skin browsing (`publicPage`, `allPublic`, `publicPages`, `userPage`, `allUser`, `userPages`), `details(for:)`, `preview`, `set`, `unset`, and custom skin CRUD (`create`, `update`, `delete`), and moved public invitation queue methods (`requestInvitation(email:)`, `inviteQueueStatus(for:)`) onto `AO3SiteAPI` (`client.site`).
 - **Batch Work, Series & Pseud-Scoped Orphaning:** Added `client.works.orphan(ids:useDefaultPseud:pseudID:)`, `client.series.orphan(id:useDefaultPseud:pseudID:)` (plus `AO3SeriesModel` overload), and optional `pseudID:` scoping across all `orphan` overloads.
 
+### Changed
+- **Safer `AO3Client` Defaults:** Changed `bypassAdultBlock` to default to `false` and `restrictImagesToAO3Hosts` to default to `true` across both `AO3Client` initializers, and updated `README.md`, `PRIVACY.md`, and DocC documentation accordingly.
+
 ### Fixed
 - **Authenticated Comment Replies Form Endpoint:** Fixed `AO3CommentTarget.comment(id:).commentHostEndpoint` to target `/comments/:id/comments/new` instead of `/comments/:id` (`comments/show.html.erb` does not render `_comment_form`), preventing `AO3ClientError.pseudNotFound` when posting authenticated replies.
+- **Relative Bookmark Form Actions:** Updated `BookmarksPOST` to resolve relative form `action` paths against the form `referer` URL instead of a hardcoded `https://archiveofourown.org` host.
 - **Work Orphaning Form Parameter:** Fixed `orphanWork` to submit `work_ids[]` instead of singular `work_id`, matching AO3's `OrphansController#load_orphans` (`params[:work_ids]`), and added detection for AO3's orphan permission/missing-target flash error messages.
 
 ### Deprecated
