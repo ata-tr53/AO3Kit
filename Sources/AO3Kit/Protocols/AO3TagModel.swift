@@ -7,13 +7,18 @@
 
 import Foundation
 
-public protocol AO3TagModel: Identifiable, AO3Response {
+public protocol AO3TagModel: Identifiable, AO3Response, AO3Commentable {
     var tagName: String { get }
 }
 
 public extension AO3TagModel {
     var url: URL? { AO3Endpoint.tag(name: tagName, route: .works).url() }
     static var responseType: ResponseType { .tag }
+
+    /// Targets tag wrangling comments (`/tags/:name/comments`).
+    ///
+    /// > Important: Tag comments on AO3 are restricted to Tag Wranglers and Archive Admins.
+    var commentTarget: AO3CommentTarget { .tag(name: tagName) }
 }
 
 public protocol AO3FavoritableTag: AO3TagModel {

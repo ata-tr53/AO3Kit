@@ -72,6 +72,7 @@ public extension AO3TagRoute {
     static var feed: AO3TagRoute { .feed(atom: false) }
     static var works: AO3TagRoute { .works(.index) }
     static var bookmarks: AO3TagRoute { .bookmarks(.index) }
+    static var comments: AO3TagRoute { .comments(.index) }
 }
 
 // MARK: - Autocomplete (All 21 Actions in routes.txt)

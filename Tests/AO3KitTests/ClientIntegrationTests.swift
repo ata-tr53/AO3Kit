@@ -189,16 +189,44 @@ struct ClientIntegrationTests {
         #expect(requestCount.withLock { $0 } == 1)
     }
 
-    // MARK: - AO3KudosResult
+    // MARK: - AO3KudosAPI & AO3KudosResult
 
-    @Test("Returns .left on 200 and .alreadyLeft on HTTP 422 for kudos")
+    private static func requestBodyString(from request: URLRequest) -> String {
+        if let body = request.httpBody, let text = String(data: body, encoding: .utf8) {
+            return text
+        }
+        guard let stream = request.httpBodyStream else { return "" }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    @Test("Returns .left on 200 and .alreadyLeft on HTTP 422 for kudos on works and admin posts")
     func kudosResultMapping() async throws {
         let kudosStatus = Mutex<Int>(200)
+        let capturedBodies = Mutex<[String]>([])
 
         let session = AO3Session.makeMock { request in
             if request.httpMethod?.uppercased() == "POST" {
+                let body = Self.requestBodyString(from: request)
+                capturedBodies.withLock { $0.append(body) }
                 let code = kudosStatus.withLock { $0 }
                 return (Data("{}".utf8), Self.httpResponse(for: request, statusCode: code))
+            }
+            if request.url?.path == "/admin_posts/77/kudos" {
+                let kudosHTML = """
+                <html><body><div id="kudos"><p class="kudos">
+                  <a href="/users/reader_one">reader_one</a> as well as 3 guests left kudos on this!
+                </p></div></body></html>
+                """
+                return (Data(kudosHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
             }
             let csrfHTML = "<html><head><meta name=\"csrf-token\" content=\"kudos-token\" /></head><body></body></html>"
             return (Data(csrfHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
@@ -210,12 +238,64 @@ struct ClientIntegrationTests {
             cullRequestsOnOutage: false
         )
 
-        let firstResult = try await client.works.leaveKudos(for: 12345)
+        let firstResult = try await client.kudos.leave(on: .work(id: 12345))
         #expect(firstResult == .left)
 
+        let postResult = try await client.kudos.leave(on: .adminPost(id: 77))
+        #expect(postResult == .left)
+
         kudosStatus.withLock { $0 = 422 }
-        let duplicateResult = try await client.works.leaveKudos(for: 12345)
+        let duplicateResult = try await client.kudos.leave(on: .adminPost(id: 77))
         #expect(duplicateResult == .alreadyLeft)
+
+        let bodies = capturedBodies.withLock { $0 }
+        #expect(bodies.count >= 3)
+        #expect(bodies[0].contains("commentable_type") && bodies[0].contains("Work"))
+        #expect(bodies[1].contains("commentable_type") && bodies[1].contains("AdminPost"))
+
+        let postKudos = try await client.kudos.list(for: .adminPost(id: 77))
+        #expect(postKudos.value.target == .adminPost(id: 77))
+        #expect(postKudos.value.users.map(\.username) == ["reader_one"])
+        #expect(postKudos.value.guestCount == 3)
+    }
+
+    // MARK: - AO3CommentsAPI Polymorphic Targets
+
+    @Test("Posts guest comments to admin posts and comment replies via client.comments")
+    func commentsPolymorphicTargets() async throws {
+        let postedPaths = Mutex<[String]>([])
+
+        let session = AO3Session.makeMock { request in
+            if request.httpMethod?.uppercased() == "POST" {
+                postedPaths.withLock { $0.append(request.url?.path ?? "") }
+                let responseHTML = "<html><body><li class=\"comment\" id=\"comment_999\">ok</li></body></html>"
+                return (Data(responseHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
+            }
+            let csrfHTML = "<html><head><meta name=\"csrf-token\" content=\"comment-token\" /></head><body></body></html>"
+            return (Data(csrfHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+
+        let postCommentID = try await client.comments.post(
+            on: .adminPost(id: 55),
+            content: "Great announcement!",
+            as: .guest(name: "Reader", email: "reader@example.invalid")
+        )
+        #expect(postCommentID == 999)
+
+        let replyID = try await client.comments.post(
+            on: .comment(id: 999),
+            content: "Replying directly!",
+            as: .guest(name: "Reader", email: "reader@example.invalid")
+        )
+        #expect(replyID == 999)
+
+        #expect(postedPaths.withLock { $0 } == ["/admin_posts/55/comments", "/comments/999/comments"])
     }
 
     // MARK: - AO3PageSequence Lazy Pagination

@@ -26,6 +26,7 @@ public enum AO3ClientError: Error, Equatable, Sendable {
     case adultWarningBlocked
     case invalidEndpoint
     case requiresRegistration
+    case requiresGuestSession
     case invalidCredentials
     case pseudNotFound
     case noSubscription
@@ -89,6 +90,9 @@ extension AO3ClientError: LocalizedError {
             
         case .requiresRegistration:
             return String(localized: "This work is only available to registered users of the Archive.")
+            
+        case .requiresGuestSession:
+            return String(localized: "Guest comments cannot be posted while signed in to an AO3 account.")
             
         case .invalidCredentials:
             return String(localized: "Wrong username or password.")

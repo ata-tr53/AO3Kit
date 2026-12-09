@@ -5,6 +5,15 @@ All notable changes to `AO3Kit` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Dedicated `client.comments` & `client.kudos` API Scopes:** Added `AO3CommentsAPI` (`client.comments`) for all comment reading, unified posting via `AO3CommentAuthor` (`.defaultPseud`, `.pseud(...)`, `.guest(name:email:)`, with `AO3ClientError.requiresGuestSession` when attempting a guest comment while signed in), editing, deleting, moderation, and unreviewed queue operations, and `AO3KudosAPI` (`client.kudos`) for listing and leaving kudos across works and AO3 Admin Posts.
+- **Full Polymorphic Comment & Kudos Targets:** Added `AO3Kudoable`, `AO3KudosTarget` (`.work(id:)`, `.adminPost(id:)`), `AO3Kudos`, `AO3NewsRoute.kudos` (`/admin_posts/:id/kudos`), and `AO3ModeratedCommentTarget` (`.work(id:)`, `.adminPost(id:)`). Expanded `AO3CommentTarget` and `AO3Commentable` to cover all AO3 commentable resources—works, chapters, admin posts, comment threads/replies, and tag wrangling comments (`.tag(name:)` / `AO3TagModel`, documented as restricted to Tag Wranglers and Archive Admins on AO3)—and conformed `AO3CommentLink`, `AO3Notification`, `AO3TagModel`, `AO3FicModel`, and `AO3AdminPost`.
+
+### Deprecated
+- **Work-Scoped Comment & Kudos Methods:** Deprecated comment and kudos methods on `AO3WorksAPI` (forwarding to `client.comments` and `client.kudos`), as well as `AO3WorkKudos` / `AO3Kudos.workID` / `AO3Parser.parseWorkKudos` in favor of `AO3Kudos` and `AO3Parser.parseKudos(html:target:)`.
+
 ## [0.3.2] - 2026-12-09
 
 ### Added

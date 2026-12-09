@@ -59,6 +59,7 @@ public enum AO3NewsRoute: AO3EndpointRoute {
     case post
     case preview
     case comments(AO3NewsCommentsRoute = .index)
+    case kudos
 
     public var pathSuffix: String {
         switch self {
@@ -68,6 +69,7 @@ public enum AO3NewsRoute: AO3EndpointRoute {
         case .post: return "/post"
         case .preview: return "/preview"
         case .comments(let route): return "/comments" + route.pathSuffix
+        case .kudos: return "/kudos"
         }
     }
 
@@ -88,6 +90,7 @@ public enum AO3NewsRoute: AO3EndpointRoute {
         case "edit": return .edit
         case "post": return .post
         case "preview": return .preview
+        case "kudos": return .kudos
         case "comments":
             switch rest.first {
             case "new": return .comments(.new)

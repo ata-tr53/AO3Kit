@@ -1,0 +1,9 @@
+{
+  "object" : [
+    {
+      "mirror" : "file:///tmp/SwiftSoup.git",
+      "original" : "https://github.com/scinfu/SwiftSoup.git"
+    }
+  ],
+  "version" : 1
+}

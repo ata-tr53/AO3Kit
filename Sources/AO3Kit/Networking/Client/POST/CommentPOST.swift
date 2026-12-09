@@ -12,73 +12,28 @@ import OSLog
 #endif
 
 internal extension AO3Client {
-    /// Posts a new comment or replies to an existing one using the Pseud's display name (or the account's default pseud if `nil`).
+
+    /// Posts a comment or reply on any `AO3CommentTarget` as either a signed-in pseud or a guest.
     @discardableResult
     func postComment(
+        on target: AO3CommentTarget,
         content: String,
-        pseudName: String? = nil,
-        chapterID: Int,
-        replyToCommentID: Int? = nil
+        as author: AO3CommentAuthor = .defaultPseud
     ) async throws -> Int? {
-        guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let chapterURL = AO3Endpoint.chapter(id: chapterID, route: .main).url(bypassAdultBlock: self.bypassAdultBlock) else {
-            throw AO3ClientError.invalidURL
+        switch author {
+        case .defaultPseud:
+            return try await postComment(on: target, content: content, pseudName: nil)
+        case .pseud(let name):
+            return try await postComment(on: target, content: content, pseudName: name)
+        case .guest(let name, let email):
+            return try await postGuestComment(on: target, content: content, guestName: name, guestEmail: email)
         }
-        
-        let pageHTML = try await performRequest(url: chapterURL, method: .get)
-        let csrfToken = try AO3Parser.parseCSRFToken(from: pageHTML)
-        
-        let pseudMap = try AO3Parser.parsePseudIDs(from: pageHTML)
-        let resolvedPseudID: Int?
-        if let pseudName {
-            resolvedPseudID = pseudMap[pseudName]
-        } else {
-            resolvedPseudID = pseudMap.values.first
-        }
-        
-        guard let pseudIntID = resolvedPseudID else {
-            throw AO3ClientError.pseudNotFound
-        }
-        
-        let postURLString: String
-        if let replyID = replyToCommentID {
-            postURLString = "https://archiveofourown.org/comments/\(replyID)/comments"
-        } else {
-            postURLString = "https://archiveofourown.org/chapters/\(chapterID)/comments"
-        }
-        
-        guard let postURL = URL(string: postURLString) else {
-            throw AO3ClientError.invalidURL
-        }
-        
-        let responseHTML = try await performFormPost(
-            url: postURL,
-            formItems: [
-                URLQueryItem(name: "utf8", value: "✓"),
-                URLQueryItem(name: "authenticity_token", value: csrfToken),
-                URLQueryItem(name: "comment[pseud_id]", value: String(pseudIntID)),
-                URLQueryItem(name: "comment[comment_content]", value: content),
-                URLQueryItem(name: "commit", value: replyToCommentID != nil ? "Reply" : "Comment")
-            ],
-            referer: chapterURL
-        )
-        
-        if responseHTML.contains("errorExplanation") {
-            Logger.network.error("⚠️ AO3 rejected the comment submission (errorExplanation returned).")
-            throw AO3ClientError.invalidData
-        }
-
-        await cache.invalidate(for: .chapter(id: chapterID, route: .comments(.index)), minimumRelation: .secondary)
-        if let replyID = replyToCommentID {
-            await cache.invalidate(for: .commentThread(id: replyID), minimumRelation: .secondary)
-        }
-        return try? AO3Parser.parseCommentIDFromResponse(html: responseHTML)
     }
 
-    /// Posts a comment or reply on any `AO3Commentable` (work, chapter, admin post, or comment thread).
+    /// Posts an authenticated comment or reply on any `AO3CommentTarget` (work, chapter, admin post, comment thread, or tag).
     @discardableResult
-    func postComment<Target: AO3Commentable>(
-        on target: Target,
+    func postComment(
+        on target: AO3CommentTarget,
         content: String,
         pseudName: String? = nil
     ) async throws -> Int? {
@@ -116,6 +71,7 @@ internal extension AO3Client {
         )
 
         if responseHTML.contains("errorExplanation") {
+            Logger.network.error("⚠️ AO3 rejected the comment submission (errorExplanation returned).")
             throw AO3ClientError.invalidData
         }
 
@@ -123,59 +79,41 @@ internal extension AO3Client {
         return try? AO3Parser.parseCommentIDFromResponse(html: responseHTML)
     }
 
-    /// Posts a guest comment or reply on a chapter without requiring an authenticated session.
+    /// Posts an authenticated comment or reply on any `AO3Commentable` model.
     @discardableResult
-    func postGuestComment(
+    func postComment<Target: AO3Commentable>(
+        on target: Target,
         content: String,
-        guestName: String,
-        guestEmail: String,
+        pseudName: String? = nil
+    ) async throws -> Int? {
+        try await postComment(on: target.commentTarget, content: content, pseudName: pseudName)
+    }
+
+    /// Posts a new comment or replies to an existing one on a chapter.
+    @discardableResult
+    func postComment(
+        content: String,
+        pseudName: String? = nil,
         chapterID: Int,
         replyToCommentID: Int? = nil
     ) async throws -> Int? {
-        guard let chapterURL = AO3Endpoint.chapter(id: chapterID, route: .main).url(bypassAdultBlock: self.bypassAdultBlock) else {
-            throw AO3ClientError.invalidURL
+        let target: AO3CommentTarget = replyToCommentID.map { .comment(id: $0) } ?? .chapter(id: chapterID)
+        let createdID = try await postComment(on: target, content: content, pseudName: pseudName)
+        if replyToCommentID != nil {
+            await cache.invalidate(for: .chapter(id: chapterID, route: .comments(.index)), minimumRelation: .secondary)
         }
-
-        let postURLString = replyToCommentID.map { "https://archiveofourown.org/comments/\($0)/comments" }
-            ?? "https://archiveofourown.org/chapters/\(chapterID)/comments"
-
-        guard let postURL = URL(string: postURLString) else {
-            throw AO3ClientError.invalidURL
-        }
-
-        let responseHTML = try await performAuthenticatedFormPost(
-            url: postURL,
-            tokenFallbackURL: chapterURL
-        ) { csrfToken in
-            [
-                URLQueryItem(name: "utf8", value: "✓"),
-                URLQueryItem(name: "authenticity_token", value: csrfToken),
-                URLQueryItem(name: "comment[name]", value: guestName),
-                URLQueryItem(name: "comment[email]", value: guestEmail),
-                URLQueryItem(name: "comment[comment_content]", value: content),
-                URLQueryItem(name: "commit", value: replyToCommentID != nil ? "Reply" : "Comment")
-            ]
-        }
-
-        if responseHTML.contains("errorExplanation") {
-            throw AO3ClientError.invalidData
-        }
-
-        await cache.invalidate(for: .chapter(id: chapterID, route: .comments(.index)), minimumRelation: .secondary)
-        if let replyID = replyToCommentID {
-            await cache.invalidate(for: .commentThread(id: replyID), minimumRelation: .secondary)
-        }
-        return try? AO3Parser.parseCommentIDFromResponse(html: responseHTML)
+        return createdID
     }
 
-    /// Posts a guest comment or reply on any `AO3Commentable` without requiring an authenticated session.
+    /// Posts a guest comment or reply on any `AO3CommentTarget` without requiring an authenticated session.
     @discardableResult
-    func postGuestComment<Target: AO3Commentable>(
-        on target: Target,
+    func postGuestComment(
+        on target: AO3CommentTarget,
         content: String,
         guestName: String,
         guestEmail: String
     ) async throws -> Int? {
+        guard !isLoggedIn else { throw AO3ClientError.requiresGuestSession }
         guard let hostURL = target.commentHostEndpoint.url(bypassAdultBlock: self.bypassAdultBlock),
               let postURL = target.postCommentEndpoint.url() else {
             throw AO3ClientError.invalidURL
@@ -202,6 +140,44 @@ internal extension AO3Client {
 
         await cache.invalidate(for: target.commentsEndpoint, minimumRelation: .secondary)
         return try? AO3Parser.parseCommentIDFromResponse(html: responseHTML)
+    }
+
+    /// Posts a guest comment or reply on any `AO3Commentable` model without requiring an authenticated session.
+    @discardableResult
+    func postGuestComment<Target: AO3Commentable>(
+        on target: Target,
+        content: String,
+        guestName: String,
+        guestEmail: String
+    ) async throws -> Int? {
+        try await postGuestComment(
+            on: target.commentTarget,
+            content: content,
+            guestName: guestName,
+            guestEmail: guestEmail
+        )
+    }
+
+    /// Posts a guest comment or reply on a chapter without requiring an authenticated session.
+    @discardableResult
+    func postGuestComment(
+        content: String,
+        guestName: String,
+        guestEmail: String,
+        chapterID: Int,
+        replyToCommentID: Int? = nil
+    ) async throws -> Int? {
+        let target: AO3CommentTarget = replyToCommentID.map { .comment(id: $0) } ?? .chapter(id: chapterID)
+        let createdID = try await postGuestComment(
+            on: target,
+            content: content,
+            guestName: guestName,
+            guestEmail: guestEmail
+        )
+        if replyToCommentID != nil {
+            await cache.invalidate(for: .chapter(id: chapterID, route: .comments(.index)), minimumRelation: .secondary)
+        }
+        return createdID
     }
 
     /// Edits the body of an existing comment (`PATCH /comments/:id`).
@@ -283,11 +259,11 @@ internal extension AO3Client {
         await cache.invalidate(for: .commentThread(id: commentID), minimumRelation: .secondary)
     }
 
-    /// Approves all unreviewed moderated comments on a work (`PUT /works/:id/comments/review_all`).
-    func reviewAllComments(forWorkID workID: Int) async throws {
+    /// Approves all unreviewed moderated comments on a work or admin post (`PUT /works/:id/comments/review_all` or `PUT /admin_posts/:id/comments/review_all`).
+    func reviewAllComments(for target: AO3ModeratedCommentTarget) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let unreviewedURL = AO3Endpoint.work(id: workID, route: .comments(.unreviewed)).url(),
-              let reviewAllURL = AO3Endpoint.work(id: workID, route: .comments(.reviewAll)).url() else {
+        guard let unreviewedURL = target.unreviewedEndpoint.url(),
+              let reviewAllURL = target.reviewAllEndpoint.url() else {
             throw AO3ClientError.invalidURL
         }
 
@@ -305,6 +281,11 @@ internal extension AO3Client {
             throw AO3ClientError.invalidData
         }
 
-        await cache.invalidate(for: .work(id: workID, route: .comments(.index)), minimumRelation: .secondary)
+        await cache.invalidate(for: target.commentsEndpoint, minimumRelation: .secondary)
+    }
+
+    /// Approves all unreviewed moderated comments on a work (`PUT /works/:id/comments/review_all`).
+    func reviewAllComments(forWorkID workID: Int) async throws {
+        try await reviewAllComments(for: .work(id: workID))
     }
 }

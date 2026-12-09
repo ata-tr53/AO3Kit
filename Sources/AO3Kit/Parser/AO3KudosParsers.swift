@@ -10,10 +10,11 @@ import SwiftSoup
 
 public extension AO3Parser {
 
-    static func parseWorkKudos(html: String, workID: Int) throws -> AO3WorkKudos {
+    /// Parses the kudos list page (`/works/:id/kudos` or `/admin_posts/:id/kudos`) for any `AO3KudosTarget`.
+    static func parseKudos(html: String, target: AO3KudosTarget) throws -> AO3Kudos {
         try withDocument(html: html) { doc in
             guard let kudosParagraph = try doc.select("div#kudos p.kudos, p.kudos").first() else {
-                return AO3WorkKudos(workID: workID, users: [], guestCount: 0)
+                return AO3Kudos(target: target, users: [], guestCount: 0)
             }
 
             let userLinks = (try? kudosParagraph.select("a[href^='/users/']").array()) ?? []
@@ -29,11 +30,16 @@ public extension AO3Parser {
                 guestCount = 1
             }
 
-            return AO3WorkKudos(
-                workID: workID,
+            return AO3Kudos(
+                target: target,
                 users: users,
                 guestCount: guestCount
             )
         }
+    }
+
+    @available(*, deprecated, message: "Use `parseKudos(html:target:)` instead.")
+    static func parseWorkKudos(html: String, workID: Int) throws -> AO3Kudos {
+        try parseKudos(html: html, target: .work(id: workID))
     }
 }

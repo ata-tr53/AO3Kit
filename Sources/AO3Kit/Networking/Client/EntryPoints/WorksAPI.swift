@@ -113,61 +113,61 @@ public struct AO3WorksAPI: Sendable {
         )
     }
     
-    // MARK: Comments
+    // MARK: Comments (Deprecated — moved to `client.comments`)
     
     /// Fetches a single page of comment threads for an `AO3CommentTarget`.
+    @available(*, deprecated, message: "Use `client.comments.page(for:page:fallbackStrategy:)` instead.")
     public func commentsPage(
         for target: AO3CommentTarget,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
-        try await client.fetchPaginated(
-            endpoint: target.endpoint,
-            page: page,
-            fallbackStrategy: fallbackStrategy,
-            parser: AO3Parser.parseComments
-        )
+        try await client.comments.page(for: target, page: page, fallbackStrategy: fallbackStrategy)
     }
     
     /// Fetches comment threads for an `AO3CommentTarget` across pages up to `maxPages`.
+    @available(*, deprecated, message: "Use `client.comments.all(for:maxPages:fallbackStrategy:progressHandler:)` instead.")
     public func allComments(
         for target: AO3CommentTarget,
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
-        try await client.fetchAllItems(
-            endpoint: target.endpoint,
+        try await client.comments.all(
+            for: target,
             maxPages: maxPages,
-            progressHandler: progressHandler,
             fallbackStrategy: fallbackStrategy,
-            parser: AO3Parser.parseComments
+            progressHandler: progressHandler
         )
     }
     
     /// Fetches a single comment thread by its numeric comment ID (`/comments/:id`).
+    @available(*, deprecated, message: "Use `client.comments.thread(id:fallbackStrategy:)` instead.")
     public func commentThread(
         for commentID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3ChapterCommentThread> {
-        try await client.fetchCommentThread(for: commentID, fallbackStrategy: fallbackStrategy)
+        try await client.comments.thread(id: commentID, fallbackStrategy: fallbackStrategy)
     }
     
     // MARK: Mutations
     
     /// Leaves kudos on a work by numeric ID, returning `.left` or `.alreadyLeft` (HTTP 422).
+    @available(*, deprecated, message: "Use `client.kudos.leave(on: .work(id:))` instead.")
     @discardableResult
     public func leaveKudos(for workID: Int) async throws -> AO3KudosResult {
-        try await client.leaveKudos(for: workID)
+        try await client.kudos.leave(on: .work(id: workID))
     }
     
     /// Leaves kudos on any `AO3FicModel`, returning `.left` or `.alreadyLeft`.
+    @available(*, deprecated, message: "Use `client.kudos.leave(on:)` instead.")
     @discardableResult
     public func leaveKudos<Fic: AO3FicModel>(for work: Fic) async throws -> AO3KudosResult {
-        try await client.leaveKudos(for: work.id)
+        try await client.kudos.leave(on: work)
     }
     
     /// Posts an authenticated comment or reply on a chapter by ID, returning the created comment ID if available.
+    @available(*, deprecated, message: "Use `client.comments.post(on:content:as:)` with `.chapter(id:)` or `.comment(id:)` instead.")
     @discardableResult
     public func postComment(
         on chapterID: Int,
@@ -184,6 +184,7 @@ public struct AO3WorksAPI: Sendable {
     }
     
     /// Posts an authenticated comment or reply on a chapter using a typed `AO3AuthorPseudLink`.
+    @available(*, deprecated, message: "Use `client.comments.post(on:content:as: .pseud(_))` with `.chapter(id:)` or `.comment(id:)` instead.")
     @discardableResult
     public func postComment(
         on chapterID: Int,
@@ -200,6 +201,7 @@ public struct AO3WorksAPI: Sendable {
     }
     
     /// Posts an authenticated reply to a specific comment ID on an `AO3ChapterLink`, returning the created comment ID if available.
+    @available(*, deprecated, message: "Use `client.comments.post(on: .comment(id:), content:as:)` instead.")
     @discardableResult
     public func postComment(
         on chapter: AO3ChapterLink,
@@ -216,6 +218,7 @@ public struct AO3WorksAPI: Sendable {
     }
     
     /// Posts an authenticated reply to a specific comment ID on an `AO3ChapterLink` using a typed `AO3AuthorPseudLink`.
+    @available(*, deprecated, message: "Use `client.comments.post(on: .comment(id:), content:as: .pseud(_))` instead.")
     @discardableResult
     public func postComment(
         on chapter: AO3ChapterLink,
@@ -282,77 +285,79 @@ public struct AO3WorksAPI: Sendable {
         try await client.downloadWork(from: link)
     }
 
-    // MARK: Kudos List
+    // MARK: Kudos List (Deprecated — moved to `client.kudos`)
 
     /// Fetches the list of registered users and guest kudos count for a work by ID (`/works/:id/kudos`).
+    @available(*, deprecated, message: "Use `client.kudos.list(for: .work(id:), fallbackStrategy:)` instead.")
     public func kudos(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3WorkKudos> {
-        try await client.fetchWorkKudos(for: workID, fallbackStrategy: fallbackStrategy)
+    ) async throws -> AO3Loaded<AO3Kudos> {
+        try await client.kudos.list(for: .work(id: workID), fallbackStrategy: fallbackStrategy)
     }
 
     /// Fetches the kudos list for any `AO3FicModel`.
+    @available(*, deprecated, message: "Use `client.kudos.list(for:fallbackStrategy:)` instead.")
     public func kudos<Fic: AO3FicModel>(
         for fic: Fic,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3WorkKudos> {
-        try await client.fetchWorkKudos(for: fic.id, fallbackStrategy: fallbackStrategy)
+    ) async throws -> AO3Loaded<AO3Kudos> {
+        try await client.kudos.list(for: fic, fallbackStrategy: fallbackStrategy)
     }
 
-    // MARK: Comment Edit, Delete & Moderation
+    // MARK: Comment Edit, Delete & Moderation (Deprecated — moved to `client.comments`)
 
     /// Fetches a single page of comment threads on any `AO3Commentable` model.
+    @available(*, deprecated, message: "Use `client.comments.page(for:page:fallbackStrategy:)` instead.")
     public func commentsPage<Target: AO3Commentable>(
         for target: Target,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
-        try await client.fetchPaginated(
-            endpoint: target.commentsEndpoint,
-            page: page,
-            fallbackStrategy: fallbackStrategy,
-            parser: AO3Parser.parseComments
-        )
+        try await client.comments.page(for: target, page: page, fallbackStrategy: fallbackStrategy)
     }
 
     /// Fetches comment threads on any `AO3Commentable` model across pages up to `maxPages`.
+    @available(*, deprecated, message: "Use `client.comments.all(for:maxPages:fallbackStrategy:progressHandler:)` instead.")
     public func allComments<Target: AO3Commentable>(
         for target: Target,
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
-        try await client.fetchAllItems(
-            endpoint: target.commentsEndpoint,
+        try await client.comments.all(
+            for: target,
             maxPages: maxPages,
-            progressHandler: progressHandler,
             fallbackStrategy: fallbackStrategy,
-            parser: AO3Parser.parseComments
+            progressHandler: progressHandler
         )
     }
 
     /// Posts an authenticated comment or reply on any `AO3Commentable` model.
+    @available(*, deprecated, message: "Use `client.comments.post(on:content:as:)` instead.")
     @discardableResult
     public func postComment<Target: AO3Commentable>(
         on target: Target,
         content: String,
         pseudName: String? = nil
     ) async throws -> Int? {
-        try await client.postComment(on: target, content: content, pseudName: pseudName)
+        let author: AO3CommentAuthor = pseudName.map { .pseud(name: $0) } ?? .defaultPseud
+        return try await client.comments.post(on: target, content: content, as: author)
     }
 
     /// Posts an authenticated comment or reply on any `AO3Commentable` model using a typed `AO3AuthorPseudLink`.
+    @available(*, deprecated, message: "Use `client.comments.post(on:content:as: .pseud(_))` instead.")
     @discardableResult
     public func postComment<Target: AO3Commentable>(
         on target: Target,
         content: String,
         pseud: AO3AuthorPseudLink
     ) async throws -> Int? {
-        try await client.postComment(on: target, content: content, pseudName: pseud.pseudName)
+        try await client.comments.post(on: target, content: content, as: .pseud(pseud))
     }
 
     /// Posts an unauthenticated guest comment or reply on a chapter by ID.
+    @available(*, deprecated, message: "Use `client.comments.post(on:content:as: .guest(name:email:))` with `.chapter(id:)` or `.comment(id:)` instead.")
     @discardableResult
     public func postGuestComment(
         on chapterID: Int,
@@ -371,6 +376,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Posts an unauthenticated guest reply to a specific comment ID on an `AO3ChapterLink`.
+    @available(*, deprecated, message: "Use `client.comments.post(on: .comment(id:), content:as: .guest(name:email:))` instead.")
     @discardableResult
     public func postGuestComment(
         on chapter: AO3ChapterLink,
@@ -389,6 +395,7 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Posts an unauthenticated guest comment or reply on any `AO3Commentable` model.
+    @available(*, deprecated, message: "Use `client.comments.post(on:content:as: .guest(name:email:))` instead.")
     @discardableResult
     public func postGuestComment<Target: AO3Commentable>(
         on target: Target,
@@ -396,62 +403,59 @@ public struct AO3WorksAPI: Sendable {
         guestName: String,
         guestEmail: String
     ) async throws -> Int? {
-        try await client.postGuestComment(
+        try await client.comments.post(
             on: target,
             content: content,
-            guestName: guestName,
-            guestEmail: guestEmail
+            as: .guest(name: guestName, email: guestEmail)
         )
     }
 
     /// Fetches a single page of unreviewed moderated comments for a work by ID (`/works/:id/comments/unreviewed`).
+    @available(*, deprecated, message: "Use `client.comments.unreviewedPage(for: .work(id:), page:fallbackStrategy:)` instead.")
     public func unreviewedCommentsPage(
         for workID: Int,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
-        try await client.fetchPaginated(
-            endpoint: .work(id: workID, route: .comments(.unreviewed)),
-            page: page,
-            fallbackStrategy: fallbackStrategy,
-            parser: AO3Parser.parseComments
-        )
+        try await client.comments.unreviewedPage(for: .work(id: workID), page: page, fallbackStrategy: fallbackStrategy)
     }
 
     /// Fetches a single page of unreviewed moderated comments for any `AO3FicModel`.
+    @available(*, deprecated, message: "Use `client.comments.unreviewedPage(for:page:fallbackStrategy:)` instead.")
     public func unreviewedCommentsPage<Fic: AO3FicModel>(
         for fic: Fic,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
-        try await unreviewedCommentsPage(for: fic.id, page: page, fallbackStrategy: fallbackStrategy)
+        try await client.comments.unreviewedPage(for: fic, page: page, fallbackStrategy: fallbackStrategy)
     }
 
     /// Fetches unreviewed moderated comments for a work across pages up to `maxPages`.
+    @available(*, deprecated, message: "Use `client.comments.allUnreviewed(for: .work(id:), maxPages:fallbackStrategy:progressHandler:)` instead.")
     public func allUnreviewedComments(
         for workID: Int,
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
-        try await client.fetchAllItems(
-            endpoint: .work(id: workID, route: .comments(.unreviewed)),
+        try await client.comments.allUnreviewed(
+            for: .work(id: workID),
             maxPages: maxPages,
-            progressHandler: progressHandler,
             fallbackStrategy: fallbackStrategy,
-            parser: AO3Parser.parseComments
+            progressHandler: progressHandler
         )
     }
 
     /// Fetches unreviewed moderated comments for any `AO3FicModel` across pages up to `maxPages`.
+    @available(*, deprecated, message: "Use `client.comments.allUnreviewed(for:maxPages:fallbackStrategy:progressHandler:)` instead.")
     public func allUnreviewedComments<Fic: AO3FicModel>(
         for fic: Fic,
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
-        try await allUnreviewedComments(
-            for: fic.id,
+        try await client.comments.allUnreviewed(
+            for: fic,
             maxPages: maxPages,
             fallbackStrategy: fallbackStrategy,
             progressHandler: progressHandler
@@ -459,43 +463,51 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Edits the body text of an existing comment (`PATCH /comments/:id`).
+    @available(*, deprecated, message: "Use `client.comments.edit(id:content:)` instead.")
     public func editComment(id commentID: Int, content: String) async throws {
-        try await client.editComment(id: commentID, content: content)
+        try await client.comments.edit(id: commentID, content: content)
     }
 
     /// Edits the body text of any `AO3ModerableComment`.
+    @available(*, deprecated, message: "Use `client.comments.edit(_:content:)` instead.")
     public func editComment<Comment: AO3ModerableComment>(_ comment: Comment, content: String) async throws {
-        try await client.editComment(id: comment.commentID, content: content)
+        try await client.comments.edit(comment, content: content)
     }
 
     /// Deletes a comment by its numeric ID (`DELETE /comments/:id`).
+    @available(*, deprecated, message: "Use `client.comments.delete(id:)` instead.")
     public func deleteComment(id commentID: Int) async throws {
-        try await client.deleteComment(id: commentID)
+        try await client.comments.delete(id: commentID)
     }
 
     /// Deletes any `AO3ModerableComment`.
+    @available(*, deprecated, message: "Use `client.comments.delete(_:)` instead.")
     public func deleteComment<Comment: AO3ModerableComment>(_ comment: Comment) async throws {
-        try await client.deleteComment(id: comment.commentID)
+        try await client.comments.delete(comment)
     }
 
     /// Applies a moderation action (approve, reject, freeze, unfreeze, hide, unhide, etc.) to a comment by ID.
+    @available(*, deprecated, message: "Use `client.comments.moderate(id:action:)` instead.")
     public func moderateComment(id commentID: Int, action: AO3CommentModerationAction) async throws {
-        try await client.moderateComment(id: commentID, action: action)
+        try await client.comments.moderate(id: commentID, action: action)
     }
 
     /// Applies a moderation action to any `AO3ModerableComment`.
+    @available(*, deprecated, message: "Use `client.comments.moderate(_:action:)` instead.")
     public func moderateComment<Comment: AO3ModerableComment>(_ comment: Comment, action: AO3CommentModerationAction) async throws {
-        try await client.moderateComment(id: comment.commentID, action: action)
+        try await client.comments.moderate(comment, action: action)
     }
 
     /// Approves all unreviewed moderated comments on a work by ID (`PUT /works/:id/comments/review_all`).
+    @available(*, deprecated, message: "Use `client.comments.reviewAll(for: .work(id:))` instead.")
     public func reviewAllComments(for workID: Int) async throws {
-        try await client.reviewAllComments(forWorkID: workID)
+        try await client.comments.reviewAll(for: .work(id: workID))
     }
 
     /// Approves all unreviewed moderated comments on any `AO3FicModel`.
+    @available(*, deprecated, message: "Use `client.comments.reviewAll(for:)` instead.")
     public func reviewAllComments<Fic: AO3FicModel>(for fic: Fic) async throws {
-        try await client.reviewAllComments(forWorkID: fic.id)
+        try await client.comments.reviewAll(for: fic)
     }
 
     // MARK: Hit Count
@@ -679,48 +691,46 @@ public struct AO3WorksAPI: Sendable {
     }
 
     /// Streams pages of comment threads for an `AO3CommentTarget` lazily one page at a time.
+    @available(*, deprecated, message: "Use `client.comments.pages(for:startingAt:maxPages:fallbackStrategy:)` instead.")
     public func commentsPages(
         for target: AO3CommentTarget,
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) -> AO3PageSequence<AO3ChapterCommentThread> {
-        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
-            try await self.commentsPage(for: target, page: page, fallbackStrategy: fallbackStrategy)
-        }
+        client.comments.pages(for: target, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 
     /// Streams pages of comment threads for any `AO3Commentable` model lazily one page at a time.
+    @available(*, deprecated, message: "Use `client.comments.pages(for:startingAt:maxPages:fallbackStrategy:)` instead.")
     public func commentsPages<Target: AO3Commentable>(
         for target: Target,
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) -> AO3PageSequence<AO3ChapterCommentThread> {
-        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
-            try await self.commentsPage(for: target, page: page, fallbackStrategy: fallbackStrategy)
-        }
+        client.comments.pages(for: target, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 
     /// Streams pages of unreviewed moderated comments for a work by ID lazily one page at a time.
+    @available(*, deprecated, message: "Use `client.comments.unreviewedPages(for: .work(id:), startingAt:maxPages:fallbackStrategy:)` instead.")
     public func unreviewedCommentsPages(
         for workID: Int,
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) -> AO3PageSequence<AO3ChapterCommentThread> {
-        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
-            try await self.unreviewedCommentsPage(for: workID, page: page, fallbackStrategy: fallbackStrategy)
-        }
+        client.comments.unreviewedPages(for: .work(id: workID), startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 
     /// Streams pages of unreviewed moderated comments for any `AO3FicModel` lazily one page at a time.
+    @available(*, deprecated, message: "Use `client.comments.unreviewedPages(for:startingAt:maxPages:fallbackStrategy:)` instead.")
     public func unreviewedCommentsPages<Fic: AO3FicModel>(
         for fic: Fic,
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) -> AO3PageSequence<AO3ChapterCommentThread> {
-        unreviewedCommentsPages(for: fic.id, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
+        client.comments.unreviewedPages(for: fic, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 }

@@ -165,17 +165,24 @@ internal extension AO3Client {
 
     //-----------------------------------------------------------------------------------
 
-    // MARK: - Work Kudos List API
+    // MARK: - Kudos List API
+
+    func fetchKudos(
+        for target: AO3KudosTarget,
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache
+    ) async throws -> AO3Loaded<AO3Kudos> {
+        try await fetchCachedItem(
+            endpoint: target.kudosEndpoint,
+            fallbackStrategy: fallbackStrategy
+        ) { html in
+            try AO3Parser.parseKudos(html: html, target: target)
+        }
+    }
 
     func fetchWorkKudos(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3WorkKudos> {
-        try await fetchCachedItem(
-            endpoint: .work(id: workID, route: .kudos),
-            fallbackStrategy: fallbackStrategy
-        ) { html in
-            try AO3Parser.parseWorkKudos(html: html, workID: workID)
-        }
+    ) async throws -> AO3Loaded<AO3Kudos> {
+        try await fetchKudos(for: .work(id: workID), fallbackStrategy: fallbackStrategy)
     }
 }

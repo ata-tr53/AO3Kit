@@ -8,8 +8,14 @@
 import Foundation
 
 public extension AO3Client {
-    /// Work metadata, chapters, comments, kudos, and work lists across users, collections, and tags.
+    /// Work metadata, chapters, downloads, authoring CRUD, and work lists across users, collections, and tags.
     var works: AO3WorksAPI { AO3WorksAPI(client: self) }
+
+    /// Reading, posting, editing, deleting, and moderating comments across works, chapters, admin posts, replies, and tags.
+    var comments: AO3CommentsAPI { AO3CommentsAPI(client: self) }
+
+    /// Fetching kudos lists and leaving kudos on works and admin posts.
+    var kudos: AO3KudosAPI { AO3KudosAPI(client: self) }
     
     /// Full fic bookmarks across users, collections, tags, and series, plus work bookmark previews.
     var bookmarks: AO3BookmarksAPI { AO3BookmarksAPI(client: self) }
@@ -211,27 +217,7 @@ public enum AO3BookmarkSource: Sendable, Equatable {
     }
 }
 
-/// Targets that hold comment threads (`AO3ChapterCommentThread`).
-public enum AO3CommentTarget: Sendable, Equatable {
-    case work(id: Int)
-    case chapter(id: Int)
-    case adminPost(id: Int)
-    
-    internal var endpoint: AO3Endpoint {
-        switch self {
-        case .work(let id):
-            return .work(id: id, route: .comments)
-        case .chapter(let id):
-            return .chapter(id: id, route: .comments)
-        case .adminPost(let id):
-            return .news(id: id, route: .comments)
-        }
-    }
-    
-    public static func work<Fic: AO3FicModel>(_ fic: Fic) -> Self { .work(id: fic.id) }
-    public static func chapter(_ link: AO3ChapterLink) -> Self { .chapter(id: link.id) }
-    public static func adminPost(_ post: AO3AdminPost) -> Self { .adminPost(id: post.id) }
-}
+// `AO3CommentTarget` and `AO3ModeratedCommentTarget` are defined in `Protocols/AO3Commentable.swift`.
 
 /// Account moderation lists returning `AO3MutedBlockedLink`.
 public enum AO3ModerationListType: Sendable, Equatable {

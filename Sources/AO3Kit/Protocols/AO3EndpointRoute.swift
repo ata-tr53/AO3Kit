@@ -120,6 +120,7 @@ extension AO3NewsRoute {
         case .post: return "post"
         case .preview: return "preview"
         case .comments(let route): return "comments-\(route.cacheKey)"
+        case .kudos: return "kudos"
         }
     }
 }
@@ -717,6 +718,11 @@ extension AO3Endpoint: AO3Cachable {
                     candidates = [
                         (.immediate, .news(id: id, route: .comments(.index))),
                         (.secondary, .news(id: id, route: .main)),
+                    ]
+                case .kudos:
+                    candidates = [
+                        (.immediate, .news(id: id, route: .main)),
+                        (.indirect, .kudos),
                     ]
                 case .main, .drafts, .new:
                     candidates = [

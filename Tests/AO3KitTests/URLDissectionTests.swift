@@ -68,7 +68,10 @@ struct URLDissectionTests {
             .collection(name: "yuletide2026", route: .works),
             .series(id: 9876, route: .main),
             .tag(name: "Fluff", route: .works),
+            .tag(name: "Fluff", route: .comments),
             .news(id: 42, route: .main),
+            .news(id: 42, route: .kudos),
+            .news(id: 42, route: .comments),
             .home,
         ]
 
@@ -77,6 +80,37 @@ struct URLDissectionTests {
             let dissected = AO3Client.dissect(url: url)
             #expect(dissected == endpoint, "Failed round-trip for \(endpoint) via \(url)")
         }
+    }
+
+    @Test("Builds expected endpoints for all AO3CommentTarget and AO3KudosTarget cases")
+    func commentAndKudosTargetEndpoints() throws {
+        let workTarget = AO3CommentTarget.work(id: 10)
+        #expect(workTarget.commentsEndpoint.url()?.path == "/works/10/comments")
+        #expect(workTarget.postCommentEndpoint.url()?.path == "/works/10/comments")
+
+        let chapterTarget = AO3CommentTarget.chapter(id: 20)
+        #expect(chapterTarget.commentsEndpoint.url()?.path == "/chapters/20/comments")
+        #expect(chapterTarget.postCommentEndpoint.url()?.path == "/chapters/20/comments")
+
+        let postTarget = AO3CommentTarget.adminPost(id: 30)
+        #expect(postTarget.commentsEndpoint.url()?.path == "/admin_posts/30/comments")
+        #expect(postTarget.postCommentEndpoint.url()?.path == "/admin_posts/30/comments")
+
+        let commentTarget = AO3CommentTarget.comment(id: 40)
+        #expect(commentTarget.commentsEndpoint.url()?.path == "/comments/40")
+        #expect(commentTarget.postCommentEndpoint.url()?.path == "/comments/40/comments")
+
+        let tagTarget = AO3CommentTarget.tag(name: "A/B")
+        #expect(tagTarget.commentsEndpoint.url()?.path == "/tags/A*s*B/comments")
+        #expect(tagTarget.postCommentEndpoint.url()?.path == "/tags/A*s*B/comments")
+
+        let workKudos = AO3KudosTarget.work(id: 10)
+        #expect(workKudos.kudosEndpoint.url()?.path == "/works/10/kudos")
+        #expect(workKudos.commentableType == "Work")
+
+        let postKudos = AO3KudosTarget.adminPost(id: 30)
+        #expect(postKudos.kudosEndpoint.url()?.path == "/admin_posts/30/kudos")
+        #expect(postKudos.commentableType == "AdminPost")
     }
 
     @Test("Encodes and decodes AO3 special tag characters (*s*, *a*, *d*, *q*)")

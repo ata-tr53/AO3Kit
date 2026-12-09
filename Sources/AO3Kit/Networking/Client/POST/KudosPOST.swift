@@ -8,21 +8,21 @@
 import Foundation
 
 internal extension AO3Client {
-    
-    /// Leaves kudos on a specific work.
-    /// - Parameter workID: The ID of the work to kudo.
+
+    /// Leaves kudos on a work or admin post (`POST /kudos`).
+    /// - Parameter target: The `AO3KudosTarget` (`.work(id:)` or `.adminPost(id:)`) to kudo.
     /// - Returns: `.left` if kudos were newly recorded, or `.alreadyLeft` if AO3 returned HTTP 422.
     @discardableResult
-    func leaveKudos(for workID: Int) async throws -> AO3KudosResult {
-        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(bypassAdultBlock: bypassAdultBlock),
+    func leaveKudos(on target: AO3KudosTarget) async throws -> AO3KudosResult {
+        guard let hostURL = target.hostEndpoint.url(bypassAdultBlock: bypassAdultBlock),
               let kudosURL = AO3Endpoint.kudos.url() else {
             throw AO3ClientError.invalidURL
         }
-        
+
         do {
             _ = try await performAuthenticatedFormPost(
                 url: kudosURL,
-                tokenFallbackURL: workURL,
+                tokenFallbackURL: hostURL,
                 includeXHRHeaders: true,
                 additionalHeaders: [
                     "Accept": "*/*;q=0.5, text/javascript, application/javascript"
@@ -31,14 +31,21 @@ internal extension AO3Client {
                 [
                     URLQueryItem(name: "utf8", value: "✓"),
                     URLQueryItem(name: "authenticity_token", value: csrfToken),
-                    URLQueryItem(name: "kudo[commentable_id]", value: String(workID)),
-                    URLQueryItem(name: "kudo[commentable_type]", value: "Work")
+                    URLQueryItem(name: "kudo[commentable_id]", value: String(target.targetID)),
+                    URLQueryItem(name: "kudo[commentable_type]", value: target.commentableType)
                 ]
             }
+            await cache.invalidate(for: target.kudosEndpoint, minimumRelation: .immediate)
             return .left
         } catch AO3ClientError.httpStatus(422) {
             return .alreadyLeft
         }
+    }
+
+    /// Leaves kudos on a specific work.
+    @discardableResult
+    func leaveKudos(for workID: Int) async throws -> AO3KudosResult {
+        try await leaveKudos(on: .work(id: workID))
     }
 
     /// Records a view hit for a work (`POST /works/:id/hit_count`).
