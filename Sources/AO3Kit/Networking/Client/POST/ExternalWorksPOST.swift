@@ -27,8 +27,8 @@ internal extension AO3Client {
         bookmark: AO3BookmarkDraft = AO3BookmarkDraft()
     ) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let newURL = AO3Endpoint.externalWork(.new).url(),
-              let postURL = AO3Endpoint.bookmarks(.index).url() else {
+        guard let newURL = AO3Endpoint.externalWork(.new).url(host: self.host),
+              let postURL = AO3Endpoint.bookmarks(.index).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

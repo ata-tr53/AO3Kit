@@ -28,7 +28,7 @@ internal extension AO3Client {
     @discardableResult
     func createBookmark(for target: AO3BookmarkTarget, draft: AO3BookmarkDraft) async throws -> Int? {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let formURL = target.newFormEndpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
+        guard let formURL = target.newFormEndpoint.url(host: self.host, bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -46,7 +46,7 @@ internal extension AO3Client {
 
     func updateBookmark(id: Int, draft: AO3BookmarkDraft) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let editURL = AO3Endpoint.bookmarks(.edit(id: id)).url() else {
+        guard let editURL = AO3Endpoint.bookmarks(.edit(id: id)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -63,7 +63,7 @@ internal extension AO3Client {
 
     func deleteBookmark(id: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let bookmarkURL = AO3Endpoint.bookmarks(.show(id: id)).url() else {
+        guard let bookmarkURL = AO3Endpoint.bookmarks(.show(id: id)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

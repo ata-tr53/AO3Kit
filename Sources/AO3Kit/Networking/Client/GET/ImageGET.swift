@@ -40,7 +40,8 @@ internal extension AO3Client {
                     try await AO3RateLimiter.shared.waitIfNeeded()
                 }
                 
-                var request = URLRequest(url: url)
+                let requestURL = self.resolvingHost(for: url)
+                var request = URLRequest(url: requestURL)
                 request.setValue(self.userAgent, forHTTPHeaderField: "User-Agent")
                 if let mockID = self.mockID {
                     request.setValue(mockID, forHTTPHeaderField: AO3MockURLProtocol.mockIDHeader)

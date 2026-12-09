@@ -20,7 +20,7 @@ struct URLDissectionTests {
 
     @Test("Recognizes all official AO3 mirror hosts and case variations")
     func recognizesOfficialMirrors() throws {
-        for host in AO3Client.validHosts {
+        for host in AO3Host.allCases.map(\.rawValue) {
             let url = try makeURL(host: host)
             #expect(AO3Client.isAO3(url: url), "Expected \(host) to be recognized")
             #expect(url.isAO3)
@@ -32,7 +32,7 @@ struct URLDissectionTests {
 
     @Test("Recognizes valid subdomains of AO3 hosts")
     func recognizesSubdomains() throws {
-        for baseHost in AO3Client.validHosts {
+        for baseHost in AO3Host.allCases.map(\.rawValue) {
             let url = try makeURL(host: "sub.\(baseHost)")
             #expect(AO3Client.isAO3(url: url))
         }
@@ -152,7 +152,7 @@ struct URLDissectionTests {
 
     @Test("Dissects mirror-host URLs identically to archiveofourown.org")
     func dissectsMirrorHostURLs() throws {
-        for host in AO3Client.validHosts {
+        for host in AO3Host.allCases.map(\.rawValue) {
             let mirrorURL = try makeURL(host: host, path: "/works/424242")
             #expect(AO3Client.dissect(url: mirrorURL) == .work(id: 424242, route: .main))
         }

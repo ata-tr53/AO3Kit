@@ -25,8 +25,8 @@ internal extension AO3Client {
 
     func approveRelatedWork(id relatedWorkID: Int) async throws {
         let username = try await resolveCurrentUsername()
-        guard let listURL = AO3Endpoint.user(username: username, route: .relatedWorks(.index)).url(),
-              let itemURL = AO3Endpoint.relatedWork(.show(id: relatedWorkID)).url() else {
+        guard let listURL = AO3Endpoint.user(username: username, route: .relatedWorks(.index)).url(host: self.host),
+              let itemURL = AO3Endpoint.relatedWork(.show(id: relatedWorkID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -50,8 +50,8 @@ internal extension AO3Client {
 
     func removeRelatedWork(id relatedWorkID: Int) async throws {
         let username = try await resolveCurrentUsername()
-        guard let listURL = AO3Endpoint.user(username: username, route: .relatedWorks(.index)).url(),
-              let itemURL = AO3Endpoint.relatedWork(.show(id: relatedWorkID)).url() else {
+        guard let listURL = AO3Endpoint.user(username: username, route: .relatedWorks(.index)).url(host: self.host),
+              let itemURL = AO3Endpoint.relatedWork(.show(id: relatedWorkID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -89,7 +89,7 @@ internal extension AO3Client {
     func respondToCoCreatorRequests(ids: [Int], accept: Bool) async throws {
         guard !ids.isEmpty else { return }
         let username = try await resolveCurrentUsername()
-        guard let creatorshipsURL = AO3Endpoint.user(username: username, route: .creatorships).url() else {
+        guard let creatorshipsURL = AO3Endpoint.user(username: username, route: .creatorships).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -120,8 +120,8 @@ internal extension AO3Client {
 
     func toggleGiftRejected(giftID: Int) async throws {
         let username = try await resolveCurrentUsername()
-        guard let giftsURL = AO3Endpoint.user(username: username, route: .gifts).url(),
-              let toggleURL = AO3Endpoint.gift(.toggleRejected(id: giftID)).url() else {
+        guard let giftsURL = AO3Endpoint.user(username: username, route: .gifts).url(host: self.host),
+              let toggleURL = AO3Endpoint.gift(.toggleRejected(id: giftID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

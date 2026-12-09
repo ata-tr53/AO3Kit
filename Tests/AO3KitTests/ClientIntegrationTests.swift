@@ -644,4 +644,79 @@ struct ClientIntegrationTests {
         #expect(data == pngBytes)
         #expect(requestCount.withLock { $0 } == 1)
     }
+
+    // MARK: - AO3Host Mirror Selection & Validation
+
+    @Test("Validates usable AO3Host values and routes GET, POST, headers, cookies, and AO3 images through the active host")
+    func ao3HostValidationAndRouting() async throws {
+        #expect(AO3Host.usableHosts == [.org, .com, .net, .gay, .transformativeworks])
+        #expect(AO3Host.short.canBeUsedAsHost == false)
+        #expect(AO3Host.insecure.canBeUsedAsHost == false)
+
+        let capturedHosts = Mutex<[(method: String, host: String, refererHost: String?, origin: String?)]>([])
+        let pngBytes = Data([0x89, 0x50, 0x4E, 0x47])
+
+        let session = AO3Session.makeMock { request in
+            let method = request.httpMethod?.uppercased() ?? "GET"
+            let host = request.url?.host ?? ""
+            let refererHost = request.value(forHTTPHeaderField: "Referer").flatMap(URL.init(string:))?.host
+            let origin = request.value(forHTTPHeaderField: "Origin")
+            capturedHosts.withLock { $0.append((method, host, refererHost, origin)) }
+
+            if request.url?.path.hasSuffix(".png") == true {
+                return (pngBytes, Self.httpResponse(for: request, statusCode: 200))
+            }
+            if method == "POST" {
+                return (Data("{}".utf8), Self.httpResponse(for: request, statusCode: 200))
+            }
+            return (Self.adminPostHTML(id: 1, title: "Mirror Post"), Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        // Unsupported host in init falls back to .main
+        let fallbackClient = AO3Client(session: session, host: .short, cullRequestsOnOutage: false)
+        #expect(fallbackClient.host == .main)
+
+        // Valid mirror host in init routes GET, POST (with Referer/Origin), and AO3-hosted images
+        let client = AO3Client(
+            session: session,
+            host: .gay,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            imageStore: AO3ImageStore(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+        #expect(client.host == .gay)
+
+        _ = try await client.news.post(id: 1)
+        _ = try await client.kudos.leave(on: .work(id: 123))
+        _ = try await client.images.data(for: Self.makeURL(host: "archiveofourown.org", path: "/images/icon.png"))
+
+        // Assigning unsupported hosts via property setter is ignored without changing active host
+        client.host = .short
+        #expect(client.host == .gay)
+        client.host = .insecure
+        #expect(client.host == .gay)
+
+        // Throwing setter throws .unsupportedHost for unusable hosts
+        #expect(throws: AO3ClientError.unsupportedHost(.short)) {
+            try client.setHost(.short)
+        }
+        #expect(throws: AO3ClientError.unsupportedHost(.insecure)) {
+            try client.setHost(.insecure)
+        }
+
+        // Switching to another valid mirror clears cached session state and routes subsequent requests there
+        client.cachedUsername = "mirror_user"
+        try client.setHost(.net)
+        #expect(client.host == .net)
+        #expect(client.cachedUsername == nil)
+        #expect(client.cachedCSRFToken == nil)
+
+        _ = try await client.news.post(id: 2)
+
+        let requests = capturedHosts.withLock { $0 }
+        let gayRequests = requests.filter { $0.host == "archiveofourown.gay" }
+        #expect(gayRequests.count >= 3)
+        #expect(gayRequests.contains { $0.method == "POST" && $0.refererHost == "archiveofourown.gay" && $0.origin == "https://archiveofourown.gay" })
+        #expect(requests.last?.host == "archiveofourown.net")
+    }
 }

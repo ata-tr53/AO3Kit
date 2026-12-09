@@ -41,7 +41,7 @@ internal extension AO3Client {
         forTagName tagName: String,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3TagFeed> {
-        guard let worksURL = AO3Endpoint.tag(name: tagName, route: .works).url(bypassAdultBlock: self.bypassAdultBlock) else {
+        guard let worksURL = AO3Endpoint.tag(name: tagName, route: .works).url(host: self.host, bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidURL
         }
         let worksHTML = try await performRequest(url: worksURL)

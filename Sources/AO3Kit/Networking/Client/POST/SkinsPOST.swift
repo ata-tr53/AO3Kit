@@ -65,8 +65,8 @@ internal extension AO3Client {
 
     func setSkin(id skinID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let skinsURL = AO3Endpoint.skin(.index).url(),
-              let setURL = AO3Endpoint.skin(.set(id: skinID)).url() else {
+        guard let skinsURL = AO3Endpoint.skin(.index).url(host: self.host),
+              let setURL = AO3Endpoint.skin(.set(id: skinID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -91,8 +91,8 @@ internal extension AO3Client {
 
     func unsetSkin() async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let skinsURL = AO3Endpoint.skin(.index).url(),
-              let unsetURL = AO3Endpoint.skin(.unset).url() else {
+        guard let skinsURL = AO3Endpoint.skin(.index).url(host: self.host),
+              let unsetURL = AO3Endpoint.skin(.unset).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -129,7 +129,7 @@ internal extension AO3Client {
 
     func previewSkin(id skinID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let previewURL = AO3Endpoint.skin(.preview(id: skinID)).url() else {
+        guard let previewURL = AO3Endpoint.skin(.preview(id: skinID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
         _ = try await performRequest(url: previewURL)
@@ -138,8 +138,8 @@ internal extension AO3Client {
     @discardableResult
     func createSkin(_ draft: AO3SkinDraft) async throws -> Int? {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let newURL = AO3Endpoint.skin(.new).url(),
-              let postURL = AO3Endpoint.skin(.index).url() else {
+        guard let newURL = AO3Endpoint.skin(.new).url(host: self.host),
+              let postURL = AO3Endpoint.skin(.index).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -163,8 +163,8 @@ internal extension AO3Client {
 
     func updateSkin(id skinID: Int, draft: AO3SkinDraft) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let editURL = AO3Endpoint.skin(.edit(id: skinID)).url(),
-              let updateURL = AO3Endpoint.skin(.show(id: skinID)).url() else {
+        guard let editURL = AO3Endpoint.skin(.edit(id: skinID)).url(host: self.host),
+              let updateURL = AO3Endpoint.skin(.show(id: skinID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -187,8 +187,8 @@ internal extension AO3Client {
 
     func deleteSkin(id skinID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let confirmURL = AO3Endpoint.skin(.confirmDelete(id: skinID)).url(),
-              let skinURL = AO3Endpoint.skin(.show(id: skinID)).url() else {
+        guard let confirmURL = AO3Endpoint.skin(.confirmDelete(id: skinID)).url(host: self.host),
+              let skinURL = AO3Endpoint.skin(.show(id: skinID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

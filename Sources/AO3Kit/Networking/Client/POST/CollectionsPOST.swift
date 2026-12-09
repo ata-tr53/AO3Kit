@@ -11,8 +11,8 @@ internal extension AO3Client {
 
     func joinCollection(id collectionID: String) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let collectionURL = AO3Endpoint.collection(name: collectionID, route: .main).url(),
-              let joinURL = AO3Endpoint.collection(name: collectionID, route: .participants(.join)).url() else {
+        guard let collectionURL = AO3Endpoint.collection(name: collectionID, route: .main).url(host: self.host),
+              let joinURL = AO3Endpoint.collection(name: collectionID, route: .participants(.join)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -32,14 +32,14 @@ internal extension AO3Client {
 
     func leaveCollection(id collectionID: String) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let collectionURL = AO3Endpoint.collection(name: collectionID, route: .main).url() else {
+        guard let collectionURL = AO3Endpoint.collection(name: collectionID, route: .main).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
         let html = try await performRequest(url: collectionURL)
         let csrfToken = try AO3Parser.parseCSRFToken(from: html)
         guard let participantID = try AO3Parser.parseCollectionLeaveParticipantID(from: html),
-              let leaveURL = AO3Endpoint.collection(name: collectionID, route: .participants(.item(id: participantID))).url() else {
+              let leaveURL = AO3Endpoint.collection(name: collectionID, route: .participants(.item(id: participantID))).url(host: self.host) else {
             throw AO3ClientError.invalidData
         }
 
@@ -64,8 +64,8 @@ internal extension AO3Client {
     func addWorkToCollections(workID: Int, collectionNames: [String]) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard !collectionNames.isEmpty else { return }
-        guard let newURL = AO3Endpoint.work(id: workID, route: .collectionItems(.new)).url(),
-              let postURL = AO3Endpoint.work(id: workID, route: .collectionItems(.index)).url() else {
+        guard let newURL = AO3Endpoint.work(id: workID, route: .collectionItems(.new)).url(host: self.host),
+              let postURL = AO3Endpoint.work(id: workID, route: .collectionItems(.index)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -94,8 +94,8 @@ internal extension AO3Client {
     func addBookmarkToCollections(bookmarkID: Int, collectionNames: [String]) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard !collectionNames.isEmpty else { return }
-        guard let newURL = AO3Endpoint.bookmarks(.collectionItems(bookmarkID: bookmarkID, action: .new)).url(),
-              let postURL = AO3Endpoint.bookmarks(.collectionItems(bookmarkID: bookmarkID, action: .index)).url() else {
+        guard let newURL = AO3Endpoint.bookmarks(.collectionItems(bookmarkID: bookmarkID, action: .new)).url(host: self.host),
+              let postURL = AO3Endpoint.bookmarks(.collectionItems(bookmarkID: bookmarkID, action: .index)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -127,8 +127,8 @@ internal extension AO3Client {
     ) async throws {
         guard !decisions.isEmpty || !removeIDs.isEmpty else { return }
         let username = try await resolveCurrentUsername()
-        guard let indexURL = AO3Endpoint.user(username: username, route: .collectionItems(.index)).url(),
-              let updateURL = AO3Endpoint.user(username: username, route: .collectionItems(.updateMultiple)).url() else {
+        guard let indexURL = AO3Endpoint.user(username: username, route: .collectionItems(.index)).url(host: self.host),
+              let updateURL = AO3Endpoint.user(username: username, route: .collectionItems(.updateMultiple)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

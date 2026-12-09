@@ -12,8 +12,8 @@ internal extension AO3Client {
     // MARK: - Password Reset & Account Credentials
 
     func requestPasswordReset(loginOrEmail: String) async throws {
-        guard let newURL = AO3Endpoint.usersCollection(.password(.new)).url(),
-              let postURL = AO3Endpoint.usersCollection(.password(.root)).url() else {
+        guard let newURL = AO3Endpoint.usersCollection(.password(.new)).url(host: self.host),
+              let postURL = AO3Endpoint.usersCollection(.password(.root)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -36,8 +36,8 @@ internal extension AO3Client {
 
     func changePassword(currentPassword: String, newPassword: String) async throws {
         let username = try await resolveCurrentUsername()
-        guard let formURL = AO3Endpoint.user(username: username, route: .changePassword).url(),
-              let postURL = AO3Endpoint.user(username: username, route: .changedPassword).url() else {
+        guard let formURL = AO3Endpoint.user(username: username, route: .changePassword).url(host: self.host),
+              let postURL = AO3Endpoint.user(username: username, route: .changedPassword).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -62,8 +62,8 @@ internal extension AO3Client {
 
     func changeEmail(currentPassword: String, newEmail: String) async throws {
         let username = try await resolveCurrentUsername()
-        guard let formURL = AO3Endpoint.user(username: username, route: .changeEmail).url(),
-              let postURL = AO3Endpoint.user(username: username, route: .changedEmail).url() else {
+        guard let formURL = AO3Endpoint.user(username: username, route: .changeEmail).url(host: self.host),
+              let postURL = AO3Endpoint.user(username: username, route: .changedEmail).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -88,8 +88,8 @@ internal extension AO3Client {
 
     func changeUsername(currentPassword: String, newUsername: String) async throws {
         let username = try await resolveCurrentUsername()
-        guard let formURL = AO3Endpoint.user(username: username, route: .changeUsername).url(),
-              let postURL = AO3Endpoint.user(username: username, route: .changedUsername).url() else {
+        guard let formURL = AO3Endpoint.user(username: username, route: .changeUsername).url(host: self.host),
+              let postURL = AO3Endpoint.user(username: username, route: .changedUsername).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -117,7 +117,7 @@ internal extension AO3Client {
 
     func reconfirmEmail() async throws {
         let username = try await resolveCurrentUsername()
-        guard let url = AO3Endpoint.user(username: username, route: .reconfirmEmail).url() else {
+        guard let url = AO3Endpoint.user(username: username, route: .reconfirmEmail).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
         _ = try await performRequest(url: url)
@@ -126,7 +126,7 @@ internal extension AO3Client {
     // MARK: - Invite Queue & User Invitations
 
     func requestInvitation(email: String) async throws {
-        guard let queueURL = AO3Endpoint.inviteRequest(.index).url() else {
+        guard let queueURL = AO3Endpoint.inviteRequest(.index).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -148,7 +148,7 @@ internal extension AO3Client {
     }
 
     func fetchInviteQueueStatus(email: String) async throws -> AO3InviteQueueStatus {
-        guard let baseURL = AO3Endpoint.inviteRequest(.showAction).url(),
+        guard let baseURL = AO3Endpoint.inviteRequest(.showAction).url(host: self.host),
               var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             throw AO3ClientError.invalidURL
         }
@@ -173,8 +173,8 @@ internal extension AO3Client {
 
     func inviteFriend(email: String) async throws {
         let username = try await resolveCurrentUsername()
-        guard let listURL = AO3Endpoint.user(username: username, route: .invitations(.index)).url(),
-              let postURL = AO3Endpoint.user(username: username, route: .invitations(.inviteFriend)).url() else {
+        guard let listURL = AO3Endpoint.user(username: username, route: .invitations(.index)).url(host: self.host),
+              let postURL = AO3Endpoint.user(username: username, route: .invitations(.inviteFriend)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -205,8 +205,8 @@ internal extension AO3Client {
 
     func requestUserInvitations(quantity: Int, reason: String) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let newURL = AO3Endpoint.userInviteRequest(.new).url(),
-              let postURL = AO3Endpoint.userInviteRequest(.index).url() else {
+        guard let newURL = AO3Endpoint.userInviteRequest(.new).url(host: self.host),
+              let postURL = AO3Endpoint.userInviteRequest(.index).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

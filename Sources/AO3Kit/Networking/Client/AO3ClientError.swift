@@ -30,6 +30,7 @@ public enum AO3ClientError: Error, Equatable, Sendable {
     case invalidCredentials
     case pseudNotFound
     case noSubscription
+    case unsupportedHost(AO3Host)
     case systemOutage
     case notImplemented
 }
@@ -102,6 +103,9 @@ extension AO3ClientError: LocalizedError {
             
         case .noSubscription:
             return String(localized: "This target is not subscribed already.")
+            
+        case .unsupportedHost(let host):
+            return "'\(host.rawValue)' cannot be used as an active AO3 host."
             
         case .systemOutage:
             return String(localized: "AO3 is experiencing issues, please try again later.")

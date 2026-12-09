@@ -19,7 +19,7 @@ public struct AO3BookmarksAPI: Sendable {
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3FicBookmark>> {
         try await client.fetchPaginated(
-            url: source.url(bypassAdultBlock: client.bypassAdultBlock),
+            url: source.url(host: client.host, bypassAdultBlock: client.bypassAdultBlock),
             page: page,
             fallbackStrategy: fallbackStrategy,
             parser: AO3Parser.parseBookmarks
@@ -34,7 +34,7 @@ public struct AO3BookmarksAPI: Sendable {
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> AO3Loaded<[AO3FicBookmark]> {
         try await client.fetchAllItems(
-            url: source.url(bypassAdultBlock: client.bypassAdultBlock),
+            url: source.url(host: client.host, bypassAdultBlock: client.bypassAdultBlock),
             maxPages: maxPages,
             progressHandler: progressHandler,
             fallbackStrategy: fallbackStrategy,

@@ -12,8 +12,8 @@ internal extension AO3Client {
     @discardableResult
     func createWork(_ draft: AO3WorkDraft) async throws -> Int? {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let newURL = AO3Endpoint.worksCollection(.new).url(),
-              let postURL = AO3Endpoint.worksCollection(.index).url() else {
+        guard let newURL = AO3Endpoint.worksCollection(.new).url(host: self.host),
+              let postURL = AO3Endpoint.worksCollection(.index).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -42,8 +42,8 @@ internal extension AO3Client {
 
     func updateWork(id workID: Int, draft: AO3WorkDraft) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let editURL = AO3Endpoint.work(id: workID, route: .edit).url(),
-              let updateURL = AO3Endpoint.work(id: workID, route: .main).url() else {
+        guard let editURL = AO3Endpoint.work(id: workID, route: .edit).url(host: self.host),
+              let updateURL = AO3Endpoint.work(id: workID, route: .main).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -68,8 +68,8 @@ internal extension AO3Client {
 
     func updateWorkTags(id workID: Int, tags: AO3WorkTagsDraft) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let editTagsURL = AO3Endpoint.work(id: workID, route: .editTags).url(),
-              let updateTagsURL = AO3Endpoint.work(id: workID, route: .updateTags).url() else {
+        guard let editTagsURL = AO3Endpoint.work(id: workID, route: .editTags).url(host: self.host),
+              let updateTagsURL = AO3Endpoint.work(id: workID, route: .updateTags).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -111,8 +111,8 @@ internal extension AO3Client {
 
     func postWorkDraft(id workID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(bypassAdultBlock: self.bypassAdultBlock),
-              let postDraftURL = AO3Endpoint.work(id: workID, route: .postDraft).url() else {
+        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(host: self.host, bypassAdultBlock: self.bypassAdultBlock),
+              let postDraftURL = AO3Endpoint.work(id: workID, route: .postDraft).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -138,8 +138,8 @@ internal extension AO3Client {
 
     func deleteWork(id workID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let confirmURL = AO3Endpoint.work(id: workID, route: .confirmDelete).url(),
-              let workURL = AO3Endpoint.work(id: workID, route: .main).url() else {
+        guard let confirmURL = AO3Endpoint.work(id: workID, route: .confirmDelete).url(host: self.host),
+              let workURL = AO3Endpoint.work(id: workID, route: .main).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -167,7 +167,7 @@ internal extension AO3Client {
     func importWork(_ draft: AO3WorkImportDraft) async throws -> Int? {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard !draft.urls.isEmpty else { throw AO3ClientError.invalidURL }
-        guard let importURL = AO3Endpoint.worksCollection(.import).url() else {
+        guard let importURL = AO3Endpoint.worksCollection(.import).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -220,8 +220,8 @@ internal extension AO3Client {
     func orphanWorks(ids workIDs: [Int], useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard !workIDs.isEmpty else { throw AO3ClientError.invalidData }
-        guard let newOrphanURL = AO3Endpoint.orphan(.new).url(),
-              let postOrphanURL = AO3Endpoint.orphan(.index).url() else {
+        guard let newOrphanURL = AO3Endpoint.orphan(.new).url(host: self.host),
+              let postOrphanURL = AO3Endpoint.orphan(.index).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -260,8 +260,8 @@ internal extension AO3Client {
 
     func orphanSeries(id seriesID: Int, useDefaultPseud: Bool, pseudID: Int? = nil) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let newOrphanURL = AO3Endpoint.orphan(.new).url(),
-              let postOrphanURL = AO3Endpoint.orphan(.index).url() else {
+        guard let newOrphanURL = AO3Endpoint.orphan(.new).url(host: self.host),
+              let postOrphanURL = AO3Endpoint.orphan(.index).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -296,8 +296,8 @@ internal extension AO3Client {
 
     func removeWorkCreatorship(workID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(bypassAdultBlock: self.bypassAdultBlock),
-              let removeURL = AO3Endpoint.work(id: workID, route: .removeUserCreatorship).url() else {
+        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(host: self.host, bypassAdultBlock: self.bypassAdultBlock),
+              let removeURL = AO3Endpoint.work(id: workID, route: .removeUserCreatorship).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

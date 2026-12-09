@@ -127,10 +127,10 @@ public enum AO3Endpoint: Equatable, Sendable, Hashable {
     }
 
     // MARK: URL Builder
-    public func url(page: Int? = nil, bypassAdultBlock: Bool = false) -> URL? {
+    public func url(page: Int? = nil, host: AO3Host = .main, bypassAdultBlock: Bool = false) -> URL? {
         var components = URLComponents()
         components.scheme = "https"
-        components.host = "archiveofourown.org"
+        components.host = host.rawValue
 
         var routeQueryItems: [URLQueryItem] = []
 

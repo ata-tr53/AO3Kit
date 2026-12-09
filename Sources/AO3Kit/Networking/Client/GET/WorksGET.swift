@@ -24,7 +24,7 @@ internal extension AO3Client {
             fallbackStrategy: fallbackStrategy
         ) { html in
             let chaptersPageHTML: String?
-            if let navURL = navEndpoint.url(bypassAdultBlock: self.bypassAdultBlock) {
+            if let navURL = navEndpoint.url(host: self.host, bypassAdultBlock: self.bypassAdultBlock) {
                 chaptersPageHTML = try await self.performRequest(url: navURL)
             } else {
                 chaptersPageHTML = nil

@@ -11,7 +11,7 @@ import SwiftSoup
 internal extension AO3Client {
 
     private func executeActionViaConfirmEndpoint(_ endpoint: AO3Endpoint) async throws {
-        guard let confirmURL = endpoint.url() else {
+        guard let confirmURL = endpoint.url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

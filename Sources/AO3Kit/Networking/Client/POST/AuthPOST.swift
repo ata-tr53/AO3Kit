@@ -13,7 +13,7 @@ internal extension AO3Client {
     /// - Returns: `true` if login succeeds. Throws an error if credentials fail or the network drops.
     @discardableResult
     func login(username: String, password: String, rememberMe: Bool = true) async throws -> Bool {
-        guard let loginURL = URL(string: "https://archiveofourown.org/users/login") else {
+        guard let loginURL = AO3Endpoint.usersCollection(.login).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
         
@@ -56,8 +56,8 @@ internal extension AO3Client {
             await cache.clearAll()
             return
         }
-        guard let logoutURL = AO3Endpoint.usersCollection(.logout).url(),
-              let homeURL = AO3Endpoint.home.url() else {
+        guard let logoutURL = AO3Endpoint.usersCollection(.logout).url(host: self.host),
+              let homeURL = AO3Endpoint.home.url(host: self.host) else {
             clearLocalSessionState()
             await cache.clearAll()
             throw AO3ClientError.invalidURL
@@ -86,8 +86,8 @@ internal extension AO3Client {
     
     func toggleMarkForLater(workID: Int, isMarkingForLater: Bool) async throws {
         let route: AO3WorkRoute = isMarkingForLater ? .markForLater : .markAsRead
-        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(bypassAdultBlock: bypassAdultBlock),
-              let postURL = AO3Endpoint.work(id: workID, route: route).url() else {
+        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(host: self.host, bypassAdultBlock: bypassAdultBlock),
+              let postURL = AO3Endpoint.work(id: workID, route: route).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
         
@@ -111,8 +111,8 @@ internal extension AO3Client {
     func deleteFromHistory(readingID: Int) async throws {
         let username = try await resolveCurrentUsername()
         
-        guard let historyURL = AO3Endpoint.user(username: username, route: .history(showToRead: false)).url(),
-              let postURL = AO3Endpoint.user(username: username, route: .historyItem(id: readingID)).url() else {
+        guard let historyURL = AO3Endpoint.user(username: username, route: .history(showToRead: false)).url(host: self.host),
+              let postURL = AO3Endpoint.user(username: username, route: .historyItem(id: readingID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
         
@@ -134,8 +134,8 @@ internal extension AO3Client {
     func clearHistory() async throws {
         let username = try await resolveCurrentUsername()
         
-        guard let historyURL = AO3Endpoint.user(username: username, route: .history(showToRead: false)).url(),
-              let postURL = AO3Endpoint.user(username: username, route: .clearHistoryAction).url() else {
+        guard let historyURL = AO3Endpoint.user(username: username, route: .history(showToRead: false)).url(host: self.host),
+              let postURL = AO3Endpoint.user(username: username, route: .clearHistoryAction).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
         

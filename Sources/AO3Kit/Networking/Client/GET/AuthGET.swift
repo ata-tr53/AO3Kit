@@ -20,7 +20,7 @@ internal extension AO3Client {
         if cachedUsername != nil {
             return true
         }
-        guard let url = URL(string: "https://archiveofourown.org"),
+        guard let url = self.host.baseURL,
               let cookies = cookieStorage?.cookies(for: url) else {
             return false
         }
@@ -40,14 +40,15 @@ internal extension AO3Client {
         cachedCSRFToken = nil
         cachedUsername = nil
         
-        guard let url = URL(string: "https://archiveofourown.org"),
-              let cookieStorage = self.cookieStorage,
-              let cookies = cookieStorage.cookies(for: url) else {
-            return
-        }
-        
-        for cookie in cookies where cookie.name == "_otwarchive_session" || cookie.name == "user_credentials" {
-            cookieStorage.deleteCookie(cookie)
+        guard let cookieStorage = self.cookieStorage else { return }
+        for candidateHost in AO3Host.usableHosts {
+            guard let url = candidateHost.baseURL,
+                  let cookies = cookieStorage.cookies(for: url) else {
+                continue
+            }
+            for cookie in cookies where cookie.name == "_otwarchive_session" || cookie.name == "user_credentials" {
+                cookieStorage.deleteCookie(cookie)
+            }
         }
     }
     
@@ -87,7 +88,7 @@ internal extension AO3Client {
                 parser: AO3Parser.parseSubscriptions
             )
         }
-        guard let baseURL = AO3Endpoint.user(username: username, route: .subscriptions).url() else {
+        guard let baseURL = AO3Endpoint.user(username: username, route: .subscriptions).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
         return try await self.fetchPaginated(
@@ -114,7 +115,7 @@ internal extension AO3Client {
                 parser: AO3Parser.parseSubscriptions
             )
         }
-        guard let baseURL = AO3Endpoint.user(username: username, route: .subscriptions).url() else {
+        guard let baseURL = AO3Endpoint.user(username: username, route: .subscriptions).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
         return try await self.fetchAllItems(

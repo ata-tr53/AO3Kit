@@ -14,8 +14,8 @@ internal extension AO3Client {
     /// - Returns: `.left` if kudos were newly recorded, or `.alreadyLeft` if AO3 returned HTTP 422.
     @discardableResult
     func leaveKudos(on target: AO3KudosTarget) async throws -> AO3KudosResult {
-        guard let hostURL = target.hostEndpoint.url(bypassAdultBlock: bypassAdultBlock),
-              let kudosURL = AO3Endpoint.kudos.url() else {
+        guard let hostURL = target.hostEndpoint.url(host: self.host, bypassAdultBlock: bypassAdultBlock),
+              let kudosURL = AO3Endpoint.kudos.url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -50,8 +50,8 @@ internal extension AO3Client {
 
     /// Records a view hit for a work (`POST /works/:id/hit_count`).
     func recordHitCount(for workID: Int) async throws {
-        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(bypassAdultBlock: bypassAdultBlock),
-              let hitCountURL = AO3Endpoint.work(id: workID, route: .hitCount).url() else {
+        guard let workURL = AO3Endpoint.work(id: workID, route: .main).url(host: self.host, bypassAdultBlock: bypassAdultBlock),
+              let hitCountURL = AO3Endpoint.work(id: workID, route: .hitCount).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

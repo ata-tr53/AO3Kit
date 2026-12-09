@@ -38,8 +38,8 @@ internal extension AO3Client {
         pseudName: String? = nil
     ) async throws -> Int? {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let hostURL = target.commentHostEndpoint.url(bypassAdultBlock: self.bypassAdultBlock),
-              let postURL = target.postCommentEndpoint.url() else {
+        guard let hostURL = target.commentHostEndpoint.url(host: self.host, bypassAdultBlock: self.bypassAdultBlock),
+              let postURL = target.postCommentEndpoint.url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -114,8 +114,8 @@ internal extension AO3Client {
         guestEmail: String
     ) async throws -> Int? {
         guard !isLoggedIn else { throw AO3ClientError.requiresGuestSession }
-        guard let hostURL = target.commentHostEndpoint.url(bypassAdultBlock: self.bypassAdultBlock),
-              let postURL = target.postCommentEndpoint.url() else {
+        guard let hostURL = target.commentHostEndpoint.url(host: self.host, bypassAdultBlock: self.bypassAdultBlock),
+              let postURL = target.postCommentEndpoint.url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -183,8 +183,8 @@ internal extension AO3Client {
     /// Edits the body of an existing comment (`PATCH /comments/:id`).
     func editComment(id commentID: Int, content: String) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let editURL = AO3Endpoint.comments(.edit(id: commentID)).url(),
-              let postURL = AO3Endpoint.commentThread(id: commentID).url() else {
+        guard let editURL = AO3Endpoint.comments(.edit(id: commentID)).url(host: self.host),
+              let postURL = AO3Endpoint.commentThread(id: commentID).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -213,7 +213,7 @@ internal extension AO3Client {
     /// Deletes an existing comment (`DELETE /comments/:id`).
     func deleteComment(id commentID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let commentURL = AO3Endpoint.commentThread(id: commentID).url() else {
+        guard let commentURL = AO3Endpoint.commentThread(id: commentID).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -237,8 +237,8 @@ internal extension AO3Client {
     /// Performs a moderation action (approve, reject, review, freeze, unfreeze, hide, unhide) on a comment (`PUT /comments/:id/:action`).
     func moderateComment(id commentID: Int, action: AO3CommentModerationAction) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let commentURL = AO3Endpoint.commentThread(id: commentID).url(),
-              let actionURL = action.endpoint(for: commentID).url() else {
+        guard let commentURL = AO3Endpoint.commentThread(id: commentID).url(host: self.host),
+              let actionURL = action.endpoint(for: commentID).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -262,8 +262,8 @@ internal extension AO3Client {
     /// Approves all unreviewed moderated comments on a work or admin post (`PUT /works/:id/comments/review_all` or `PUT /admin_posts/:id/comments/review_all`).
     func reviewAllComments(for target: AO3ModeratedCommentTarget) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let unreviewedURL = target.unreviewedEndpoint.url(),
-              let reviewAllURL = target.reviewAllEndpoint.url() else {
+        guard let unreviewedURL = target.unreviewedEndpoint.url(host: self.host),
+              let reviewAllURL = target.reviewAllEndpoint.url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

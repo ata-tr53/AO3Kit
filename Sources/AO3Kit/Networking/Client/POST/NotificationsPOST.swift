@@ -15,7 +15,7 @@ internal extension AO3Client {
         guard !commentIDs.isEmpty else { return }
         let username = try await resolveCurrentUsername()
         
-        guard let inboxURL = AO3Endpoint.user(username: username, route: .inbox).url() else {
+        guard let inboxURL = AO3Endpoint.user(username: username, route: .inbox).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
         

@@ -23,8 +23,8 @@ internal extension AO3Client {
 
     func updateUserPreferences(_ preferences: AO3UserPreferences) async throws {
         let username = try await resolveCurrentUsername()
-        guard let indexURL = AO3Endpoint.user(username: username, route: .preferences).url(),
-              let updateURL = AO3Endpoint.user(username: username, route: .preferences(id: preferences.preferenceID)).url() else {
+        guard let indexURL = AO3Endpoint.user(username: username, route: .preferences).url(host: self.host),
+              let updateURL = AO3Endpoint.user(username: username, route: .preferences(id: preferences.preferenceID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

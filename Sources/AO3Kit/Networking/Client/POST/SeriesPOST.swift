@@ -11,8 +11,8 @@ internal extension AO3Client {
 
     func updateSeries(id seriesID: Int, draft: AO3SeriesDraft) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let editURL = AO3Endpoint.series(id: seriesID, route: .edit).url(),
-              let updateURL = AO3Endpoint.series(id: seriesID, route: .main).url() else {
+        guard let editURL = AO3Endpoint.series(id: seriesID, route: .edit).url(host: self.host),
+              let updateURL = AO3Endpoint.series(id: seriesID, route: .main).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -49,8 +49,8 @@ internal extension AO3Client {
 
     func deleteSeries(id seriesID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let confirmURL = AO3Endpoint.series(id: seriesID, route: .confirmDelete).url(),
-              let seriesURL = AO3Endpoint.series(id: seriesID, route: .main).url() else {
+        guard let confirmURL = AO3Endpoint.series(id: seriesID, route: .confirmDelete).url(host: self.host),
+              let seriesURL = AO3Endpoint.series(id: seriesID, route: .main).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -74,8 +74,8 @@ internal extension AO3Client {
     func reorderSeriesWorks(seriesID: Int, serialWorkIDsInOrder: [Int]) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard !serialWorkIDsInOrder.isEmpty else { return }
-        guard let manageURL = AO3Endpoint.series(id: seriesID, route: .manage).url(),
-              let updatePositionsURL = AO3Endpoint.series(id: seriesID, route: .updatePositions).url() else {
+        guard let manageURL = AO3Endpoint.series(id: seriesID, route: .manage).url(host: self.host),
+              let updatePositionsURL = AO3Endpoint.series(id: seriesID, route: .updatePositions).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -103,8 +103,8 @@ internal extension AO3Client {
 
     func removeSeriesCreatorship(seriesID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let seriesURL = AO3Endpoint.series(id: seriesID, route: .main).url(),
-              let removeURL = AO3Endpoint.series(id: seriesID, route: .removeUserCreatorship).url() else {
+        guard let seriesURL = AO3Endpoint.series(id: seriesID, route: .main).url(host: self.host),
+              let removeURL = AO3Endpoint.series(id: seriesID, route: .removeUserCreatorship).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

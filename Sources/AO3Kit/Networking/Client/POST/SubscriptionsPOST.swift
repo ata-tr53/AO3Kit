@@ -63,7 +63,7 @@ internal extension AO3Client {
 
     /// Creates a new subscription for a given element.
     private func addSubscription(for username: String, targetID: Int, targetType: String) async throws {
-        guard let indexURL = AO3Endpoint.user(username: username, route: .subscriptions).url() else {
+        guard let indexURL = AO3Endpoint.user(username: username, route: .subscriptions).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -87,8 +87,8 @@ internal extension AO3Client {
     }
 
     private func deleteSubscription(for username: String, subscriptionID: Int) async throws {
-        guard let indexURL = AO3Endpoint.user(username: username, route: .subscriptions).url(),
-              let actionURL = AO3Endpoint.user(username: username, route: .deleteSubscription(id: subscriptionID)).url() else {
+        guard let indexURL = AO3Endpoint.user(username: username, route: .subscriptions).url(host: self.host),
+              let actionURL = AO3Endpoint.user(username: username, route: .deleteSubscription(id: subscriptionID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -121,8 +121,8 @@ internal extension AO3Client {
     /// Deletes all (or filtered) subscriptions for the currently authenticated user (`POST /users/:username/subscriptions/delete_all`).
     func deleteAllSubscriptions(filter: AO3SubscriptionFilter? = nil) async throws {
         let username = try await resolveCurrentUsername()
-        guard let baseConfirmURL = AO3Endpoint.user(username: username, route: .confirmDeleteAllSubscriptions).url(),
-              let baseDeleteAllURL = AO3Endpoint.user(username: username, route: .deleteAllSubscriptions).url() else {
+        guard let baseConfirmURL = AO3Endpoint.user(username: username, route: .confirmDeleteAllSubscriptions).url(host: self.host),
+              let baseDeleteAllURL = AO3Endpoint.user(username: username, route: .deleteAllSubscriptions).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

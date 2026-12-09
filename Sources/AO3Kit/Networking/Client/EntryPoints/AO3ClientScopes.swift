@@ -109,8 +109,8 @@ public enum AO3WorkSource: Sendable, Equatable {
         }
     }
 
-    internal func url(bypassAdultBlock: Bool) -> URL? {
-        guard let baseURL = endpoint.url(bypassAdultBlock: bypassAdultBlock) else { return nil }
+    internal func url(host: AO3Host = .main, bypassAdultBlock: Bool) -> URL? {
+        guard let baseURL = endpoint.url(host: host, bypassAdultBlock: bypassAdultBlock) else { return nil }
         let extraItems = filterQueryItems
         guard !extraItems.isEmpty,
               var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
@@ -194,8 +194,8 @@ public enum AO3BookmarkSource: Sendable, Equatable {
         }
     }
 
-    internal func url(bypassAdultBlock: Bool) -> URL? {
-        guard let baseURL = endpoint.url(bypassAdultBlock: bypassAdultBlock) else { return nil }
+    internal func url(host: AO3Host = .main, bypassAdultBlock: Bool) -> URL? {
+        guard let baseURL = endpoint.url(host: host, bypassAdultBlock: bypassAdultBlock) else { return nil }
         let extraItems = filterQueryItems
         guard !extraItems.isEmpty,
               var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {

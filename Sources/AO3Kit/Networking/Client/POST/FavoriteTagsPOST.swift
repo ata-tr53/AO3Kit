@@ -25,8 +25,8 @@ internal extension AO3Client {
 
     func addFavoriteTag(named tagName: String) async throws {
         let username = try await resolveCurrentUsername()
-        guard let tagURL = AO3Endpoint.tag(name: tagName, route: .works).url(),
-              let postURL = AO3Endpoint.user(username: username, route: .favoriteTags).url() else {
+        guard let tagURL = AO3Endpoint.tag(name: tagName, route: .works).url(host: self.host),
+              let postURL = AO3Endpoint.user(username: username, route: .favoriteTags).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -62,7 +62,7 @@ internal extension AO3Client {
 
     func removeFavoriteTag(named tagName: String) async throws {
         let username = try await resolveCurrentUsername()
-        guard let tagURL = AO3Endpoint.tag(name: tagName, route: .works).url() else {
+        guard let tagURL = AO3Endpoint.tag(name: tagName, route: .works).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -78,8 +78,8 @@ internal extension AO3Client {
 
     func removeFavoriteTag(recordID: Int) async throws {
         let username = try await resolveCurrentUsername()
-        guard let homeURL = AO3Endpoint.home.url(),
-              let deleteURL = AO3Endpoint.user(username: username, route: .deleteFavoriteTag(id: recordID)).url() else {
+        guard let homeURL = AO3Endpoint.home.url(host: self.host),
+              let deleteURL = AO3Endpoint.user(username: username, route: .deleteFavoriteTag(id: recordID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -106,7 +106,7 @@ internal extension AO3Client {
         csrfToken: String,
         referer: URL
     ) async throws {
-        guard let deleteURL = AO3Endpoint.user(username: username, route: .deleteFavoriteTag(id: recordID)).url() else {
+        guard let deleteURL = AO3Endpoint.user(username: username, route: .deleteFavoriteTag(id: recordID)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

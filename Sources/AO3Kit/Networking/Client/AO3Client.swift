@@ -55,6 +55,54 @@ public final class AO3Client: Sendable {
         }
     }
     
+    @ObservationIgnored
+    private let ao3HostLock: Mutex<AO3Host>
+    
+    /// The active AO3 host used for outgoing requests (defaults to ``AO3Host/main``).
+    ///
+    /// Only hosts where ``AO3Host/canBeUsedAsHost`` is `true` are accepted; assigning an unsupported host
+    /// (such as ``AO3Host/short`` or ``AO3Host/insecure``) logs an error and leaves the current host unchanged.
+    /// Use ``setHost(_:)`` if you want an ``AO3ClientError/unsupportedHost(_:)`` error thrown instead.
+    public var host: AO3Host {
+        get {
+            access(keyPath: \.host)
+            return ao3HostLock.withLock { $0 }
+        }
+        set {
+            guard newValue.canBeUsedAsHost else {
+                Logger.network.error("Ignoring unsupported AO3Host '\(newValue.rawValue)'. Use one of AO3Host.usableHosts instead.")
+                return
+            }
+            applyHost(newValue)
+        }
+    }
+    
+    /// Updates ``host`` to `newHost`, throwing ``AO3ClientError/unsupportedHost(_:)`` if `newHost.canBeUsedAsHost` is `false`.
+    public func setHost(_ newHost: AO3Host) throws {
+        guard newHost.canBeUsedAsHost else {
+            Logger.network.error("Rejected unsupported AO3Host '\(newHost.rawValue)'. Use one of AO3Host.usableHosts instead.")
+            throw AO3ClientError.unsupportedHost(newHost)
+        }
+        applyHost(newHost)
+    }
+    
+    private func applyHost(_ newValue: AO3Host) {
+        let changed = withMutation(keyPath: \.host) {
+            ao3HostLock.withLock { current -> Bool in
+                guard current != newValue else { return false }
+                current = newValue
+                return true
+            }
+        }
+        if changed {
+            cachedCSRFToken = nil
+            cachedUsername = nil
+            if !bypassAdultBlock {
+                deleteAdultBlockBypassCookie()
+            }
+        }
+    }
+    
     internal let cullRequestsOnOutage: Bool
     internal let maxAutomaticRetryAfter: TimeInterval
     internal let restrictImagesToAO3Hosts: Bool
@@ -62,13 +110,15 @@ public final class AO3Client: Sendable {
     /// Creates a new `AO3Client`.
     /// - Parameters:
     ///   - session: The `URLSession` used for network requests. Defaults to ``AO3Session/default``.
-    ///   - bypassAdultBlock: Defaults to `false` (clearing any existing `view_adult` cookie for `archiveofourown.org` in `session`'s cookie storage) so apps present their own age or content-warning consent prompt before opting in. Pass `true` (or set `bypassAdultBlock = true` later) to append `?view_adult=true` per request without injecting a cookie.
+    ///   - host: The active AO3 host to send requests to. Defaults to ``AO3Host/main``. If an unsupported host (`!host.canBeUsedAsHost`) is passed, logs an error and falls back to ``AO3Host/main``.
+    ///   - bypassAdultBlock: Defaults to `false` (clearing any existing `view_adult` cookie in `session`'s cookie storage) so apps present their own age or content-warning consent prompt before opting in. Pass `true` (or set `bypassAdultBlock = true` later) to append `?view_adult=true` per request without injecting a cookie.
     ///   - cullRequestsOnOutage: When `true` (default), fails fast with `AO3ClientError.systemOutage` if AO3 is experiencing a known outage.
     ///   - maxAutomaticRetryAfter: Maximum `Retry-After` duration (in seconds) that `AO3Client` will automatically sleep and retry before throwing `AO3ClientError.rateLimited(retryAfter:)` (or `.httpStatus(503)`). Defaults to `30` seconds.
     ///   - restrictImagesToAO3Hosts: When `true` (default), `client.images.data(for:)` rejects non-AO3 image hosts with `AO3ClientError.invalidURL`. Pass `false` to allow loading embedded third-party artwork.
     public init(
         session: URLSession = AO3Session.default,
         userAgent: AO3UserAgent = .default,
+        host: AO3Host = .main,
         bypassAdultBlock: Bool = false,
         cache: AO3Cache = AO3Cache(
             storageStrategy: .memoryOnly,
@@ -83,11 +133,19 @@ public final class AO3Client: Sendable {
         maxAutomaticRetryAfter: TimeInterval = 30,
         restrictImagesToAO3Hosts: Bool = true
     ) {
+        let resolvedHost: AO3Host
+        if host.canBeUsedAsHost {
+            resolvedHost = host
+        } else {
+            Logger.network.error("Unsupported AO3Host '\(host.rawValue)' passed to AO3Client.init; falling back to '\(AO3Host.main.rawValue)'.")
+            resolvedHost = .main
+        }
         let sessionConfig = session.configuration
         self.session = session
         self.cookieStorage = sessionConfig.httpCookieStorage
         self.mockID = sessionConfig.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String
         self.userAgent = userAgent.value
+        self.ao3HostLock = Mutex(resolvedHost)
         self.bypassAdultBlockLock = Mutex(bypassAdultBlock)
         self.cache = cache
         self.imageStore = imageStore
@@ -100,7 +158,7 @@ public final class AO3Client: Sendable {
         }
     }
 
-    /// Explicitly sets or clears the `view_adult=true` cookie for `archiveofourown.org` in this client's
+    /// Explicitly sets or clears the `view_adult=true` cookie for the active ``host`` in this client's
     /// `cookieStorage`, and updates ``bypassAdultBlock`` to match `enabled`.
     ///
     /// Use this when you explicitly want the cookie persisted or cleared in `cookieStorage` (for example, to
@@ -109,9 +167,10 @@ public final class AO3Client: Sendable {
     public func setAdultBlockBypassCookie(enabled: Bool) {
         updateBypassAdultBlockFlag(enabled)
         if enabled {
+            let activeHost = self.host
             if let cookieStorage,
                let adultCookie = HTTPCookie(properties: [
-                .domain: "archiveofourown.org",
+                .domain: activeHost.rawValue,
                 .path: "/",
                 .name: "view_adult",
                 .value: "true",
@@ -132,19 +191,22 @@ public final class AO3Client: Sendable {
     }
 
     private func deleteAdultBlockBypassCookie() {
-        guard let cookieStorage,
-              let url = URL(string: "https://archiveofourown.org"),
-              let cookies = cookieStorage.cookies(for: url) else {
-            return
-        }
-        for cookie in cookies where cookie.name == "view_adult" {
-            cookieStorage.deleteCookie(cookie)
+        guard let cookieStorage else { return }
+        for candidateHost in AO3Host.usableHosts {
+            guard let url = candidateHost.baseURL,
+                  let cookies = cookieStorage.cookies(for: url) else {
+                continue
+            }
+            for cookie in cookies where cookie.name == "view_adult" {
+                cookieStorage.deleteCookie(cookie)
+            }
         }
     }
 
     public convenience init(
         session: URLSession = AO3Session.default,
         userAgent: String,
+        host: AO3Host = .main,
         bypassAdultBlock: Bool = false,
         cache: AO3Cache = AO3Cache(
             storageStrategy: .memoryOnly,
@@ -162,6 +224,7 @@ public final class AO3Client: Sendable {
         self.init(
             session: session,
             userAgent: AO3UserAgent(rawValue: userAgent),
+            host: host,
             bypassAdultBlock: bypassAdultBlock,
             cache: cache,
             imageStore: imageStore,
@@ -170,16 +233,6 @@ public final class AO3Client: Sendable {
             restrictImagesToAO3Hosts: restrictImagesToAO3Hosts
         )
     }
-    
-    static internal let validHosts: Set<String> = [
-        "archiveofourown.org",
-        "archiveofourown.com",
-        "archiveofourown.net",
-        "archiveofourown.gay",
-        "ao3.org",
-        "archive.transformativeworks.org",
-        "insecure.archiveofourown.org"
-    ]
     
     //MARK: CSRF Tokens
     
@@ -228,7 +281,21 @@ public final class AO3Client: Sendable {
             return false
         }
         
-        return validHosts.contains(host) || validHosts.contains { host.hasSuffix(".\($0)") }
+        return AO3Host(rawValue: host) != nil || AO3Host.allCases.contains { host.hasSuffix(".\($0.rawValue)") }
+    }
+
+    /// Rewrites root AO3 mirror hosts to the client's active ``host`` while leaving non-AO3 hosts and subdomains untouched.
+    internal func resolvingHost(for url: URL) -> URL {
+        let activeHost = self.host
+        guard let rawHost = url.host?.lowercased(),
+              AO3Host(rawValue: rawHost) != nil,
+              rawHost != activeHost.rawValue,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url
+        }
+        components.scheme = "https"
+        components.host = activeHost.rawValue
+        return components.url ?? url
     }
     
     //-----------------------------------------------------------------------------------
@@ -349,7 +416,7 @@ public final class AO3Client: Sendable {
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) throws -> [T]
     ) async throws -> AO3Loaded<AO3PaginatedResult<T>> {
-        guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
+        guard let url = endpoint.url(host: self.host, bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidEndpoint
         }
         return try await fetchPaginated(
@@ -450,7 +517,7 @@ public final class AO3Client: Sendable {
         guard maxPages.pageCount == nil || ((maxPages.pageCount ?? 1) > 0) else {
             throw AO3ClientError.invalidEndpoint
         }
-        guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
+        guard let url = endpoint.url(host: self.host, bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidEndpoint
         }
 
@@ -538,12 +605,13 @@ public final class AO3Client: Sendable {
             let token = try await resolveCSRFToken(fallbackURL: tokenFallbackURL, forceRefresh: isRetry)
             var headers = additionalHeaders ?? [:]
             if includeXHRHeaders {
+                let resolvedURL = resolvingHost(for: url)
                 headers["X-Requested-With"] = "XMLHttpRequest"
                 headers["X-CSRF-Token"] = token
-                if let scheme = url.scheme, let host = url.host {
+                if let scheme = resolvedURL.scheme, let host = resolvedURL.host {
                     headers["Origin"] = "\(scheme)://\(host)"
                 } else {
-                    headers["Origin"] = "https://archiveofourown.org"
+                    headers["Origin"] = "https://\(self.host.rawValue)"
                 }
             }
             
@@ -619,7 +687,7 @@ public final class AO3Client: Sendable {
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         parser: @Sendable @escaping (String) async throws -> T
     ) async throws -> AO3Loaded<T> {
-        guard let url = endpoint.url(bypassAdultBlock: self.bypassAdultBlock) else {
+        guard let url = endpoint.url(host: self.host, bypassAdultBlock: self.bypassAdultBlock) else {
             throw AO3ClientError.invalidURL
         }
         return try await fetchCachedItem(
@@ -744,6 +812,20 @@ public final class AO3Client: Sendable {
     
     internal func executeNetworkCall(request: URLRequest, maxRetries: Int) async throws -> Data {
         var outgoingRequest = request
+        if let url = outgoingRequest.url {
+            outgoingRequest.url = resolvingHost(for: url)
+        }
+        if let referer = outgoingRequest.value(forHTTPHeaderField: "Referer"),
+           let refererURL = URL(string: referer) {
+            outgoingRequest.setValue(resolvingHost(for: refererURL).absoluteString, forHTTPHeaderField: "Referer")
+        }
+        if let origin = outgoingRequest.value(forHTTPHeaderField: "Origin"),
+           let originURL = URL(string: origin) {
+            let resolvedOrigin = resolvingHost(for: originURL)
+            if let scheme = resolvedOrigin.scheme, let host = resolvedOrigin.host {
+                outgoingRequest.setValue("\(scheme)://\(host)", forHTTPHeaderField: "Origin")
+            }
+        }
         if let mockID {
             outgoingRequest.setValue(mockID, forHTTPHeaderField: AO3MockURLProtocol.mockIDHeader)
         }

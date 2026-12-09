@@ -10,8 +10,8 @@ import Foundation
 internal extension AO3Client {
 
     func submitAbuseReport(_ draft: AO3AbuseReportDraft) async throws {
-        guard let newURL = AO3Endpoint.abuseReport(.new).url(),
-              let postURL = AO3Endpoint.abuseReport(.create).url() else {
+        guard let newURL = AO3Endpoint.abuseReport(.new).url(host: self.host),
+              let postURL = AO3Endpoint.abuseReport(.create).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -41,7 +41,7 @@ internal extension AO3Client {
     }
 
     func submitSupportRequest(_ draft: AO3SupportRequestDraft) async throws {
-        guard let supportURL = AO3Endpoint.support.url() else {
+        guard let supportURL = AO3Endpoint.support.url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 

@@ -11,8 +11,8 @@ internal extension AO3Client {
 
     func createChapter(workID: Int, draft: AO3ChapterDraft) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let newURL = AO3Endpoint.work(id: workID, route: .chapters(.new)).url(),
-              let postURL = AO3Endpoint.work(id: workID, route: .chapters(.index)).url() else {
+        guard let newURL = AO3Endpoint.work(id: workID, route: .chapters(.new)).url(host: self.host),
+              let postURL = AO3Endpoint.work(id: workID, route: .chapters(.index)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -37,8 +37,8 @@ internal extension AO3Client {
 
     func updateChapter(workID: Int, chapterID: Int, draft: AO3ChapterDraft) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let editURL = AO3Endpoint.work(id: workID, route: .chapters(.edit(id: chapterID))).url(),
-              let updateURL = AO3Endpoint.work(id: workID, route: .chapters(.show(id: chapterID))).url() else {
+        guard let editURL = AO3Endpoint.work(id: workID, route: .chapters(.edit(id: chapterID))).url(host: self.host),
+              let updateURL = AO3Endpoint.work(id: workID, route: .chapters(.show(id: chapterID))).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -63,8 +63,8 @@ internal extension AO3Client {
 
     func postChapterDraft(workID: Int, chapterID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let chapterURL = AO3Endpoint.work(id: workID, route: .chapters(.show(id: chapterID))).url(bypassAdultBlock: self.bypassAdultBlock),
-              let postURL = AO3Endpoint.work(id: workID, route: .chapters(.post(id: chapterID))).url() else {
+        guard let chapterURL = AO3Endpoint.work(id: workID, route: .chapters(.show(id: chapterID))).url(host: self.host, bypassAdultBlock: self.bypassAdultBlock),
+              let postURL = AO3Endpoint.work(id: workID, route: .chapters(.post(id: chapterID))).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -87,8 +87,8 @@ internal extension AO3Client {
 
     func deleteChapter(workID: Int, chapterID: Int) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
-        guard let confirmURL = AO3Endpoint.work(id: workID, route: .chapters(.confirmDelete(id: chapterID))).url(),
-              let chapterURL = AO3Endpoint.work(id: workID, route: .chapters(.show(id: chapterID))).url() else {
+        guard let confirmURL = AO3Endpoint.work(id: workID, route: .chapters(.confirmDelete(id: chapterID))).url(host: self.host),
+              let chapterURL = AO3Endpoint.work(id: workID, route: .chapters(.show(id: chapterID))).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
@@ -112,8 +112,8 @@ internal extension AO3Client {
     func reorderChapters(workID: Int, chapterIDsInOrder: [Int]) async throws {
         guard isLoggedIn else { throw AO3ClientError.requiresRegistration }
         guard !chapterIDsInOrder.isEmpty else { return }
-        guard let manageURL = AO3Endpoint.work(id: workID, route: .chapters(.manage)).url(),
-              let updatePositionsURL = AO3Endpoint.work(id: workID, route: .chapters(.updatePositions)).url() else {
+        guard let manageURL = AO3Endpoint.work(id: workID, route: .chapters(.manage)).url(host: self.host),
+              let updatePositionsURL = AO3Endpoint.work(id: workID, route: .chapters(.updatePositions)).url(host: self.host) else {
             throw AO3ClientError.invalidURL
         }
 
