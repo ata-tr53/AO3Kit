@@ -50,7 +50,10 @@ public extension AO3Client {
     /// OTW / AO3 operational status and recent incident history.
     var status: AO3StatusMonitor { .shared }
 
-    /// AO3 FAQ, known issues, static pages (ToS, Privacy, About), abuse reports, and support forms.
+    /// Public and custom AO3 site/work skins: browsing, details/CSS, previewing, activating, and CRUD.
+    var skins: AO3SkinsAPI { AO3SkinsAPI(client: self) }
+
+    /// AO3 FAQ, known issues, static pages (ToS, Privacy, About), public invite queue, abuse reports, and support forms.
     var site: AO3SiteAPI { AO3SiteAPI(client: self) }
 }
 

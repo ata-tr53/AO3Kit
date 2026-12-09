@@ -73,6 +73,18 @@ public struct AO3SiteAPI: Sendable {
         }
     }
 
+    // MARK: Public Invitation Queue
+
+    /// Adds an email address to AO3's public invitation queue (`POST /invite_requests`).
+    public func requestInvitation(email: String) async throws {
+        try await client.requestInvitation(email: email)
+    }
+
+    /// Checks the public invitation queue position and estimated send date for an email address (`GET /invite_requests/status`).
+    public func inviteQueueStatus(for email: String) async throws -> AO3InviteQueueStatus {
+        try await client.fetchInviteQueueStatus(email: email)
+    }
+
     // MARK: Abuse Reports & Support
 
     /// Submits a Policy & Abuse report to AO3 (`POST /abuse_reports`).

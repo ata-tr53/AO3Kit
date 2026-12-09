@@ -23,8 +23,14 @@ public struct AO3AccountAPI: Sendable {
     }
     
     /// Clears local AO3 authentication cookies, cached tokens, and cached pages without making a network request.
+    /// Use `logoutFromServer()` to also invalidate the session on AO3 (`DELETE /users/logout`).
     public func logout() {
         client.logout()
+    }
+    
+    /// Logs out on the AO3 server (`DELETE /users/logout`) and clears local session cookies, cached tokens, and cached pages.
+    public func logoutFromServer() async throws {
+        try await client.logoutFromServer()
     }
     
     /// Fetches basic identity info (username, default pseud, avatar) for the currently authenticated user.
@@ -320,30 +326,25 @@ public struct AO3AccountAPI: Sendable {
         }
     }
 
-    // MARK: Server-side Logout
-
-    /// Logs out on the AO3 server (`DELETE /users/logout`) and clears local session cookies and caches.
-    public func logoutFromServer() async throws {
-        try await client.logoutFromServer()
-    }
-
-    // MARK: Site Skins
+    // MARK: Site Skins (Deprecated — moved to `client.skins`)
 
     /// Fetches a single page of public AO3 site skins (`/skins`).
+    @available(*, deprecated, message: "Use `client.skins.publicPage(page:fallbackStrategy:)` instead.")
     public func publicSkinsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Skin>> {
-        try await client.fetchPublicSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
+        try await client.skins.publicPage(page: page, fallbackStrategy: fallbackStrategy)
     }
 
     /// Fetches public AO3 site skins across pages up to `maxPages`.
+    @available(*, deprecated, message: "Use `client.skins.allPublic(maxPages:fallbackStrategy:progressHandler:)` instead.")
     public func allPublicSkins(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> AO3Loaded<[AO3Skin]> {
-        try await client.fetchAllPublicSkins(
+        try await client.skins.allPublic(
             maxPages: maxPages,
             fallbackStrategy: fallbackStrategy,
             progressHandler: progressHandler
@@ -351,20 +352,22 @@ public struct AO3AccountAPI: Sendable {
     }
 
     /// Fetches a single page of the authenticated user's custom site and work skins.
+    @available(*, deprecated, message: "Use `client.skins.userPage(page:fallbackStrategy:)` instead.")
     public func userSkinsPage(
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Skin>> {
-        try await client.fetchUserSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
+        try await client.skins.userPage(page: page, fallbackStrategy: fallbackStrategy)
     }
 
     /// Fetches the authenticated user's custom skins across pages up to `maxPages`.
+    @available(*, deprecated, message: "Use `client.skins.allUser(maxPages:fallbackStrategy:progressHandler:)` instead.")
     public func allUserSkins(
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> AO3Loaded<[AO3Skin]> {
-        try await client.fetchAllUserSkins(
+        try await client.skins.allUser(
             maxPages: maxPages,
             fallbackStrategy: fallbackStrategy,
             progressHandler: progressHandler
@@ -372,70 +375,82 @@ public struct AO3AccountAPI: Sendable {
     }
 
     /// Activates a site skin by numeric ID (`POST /skins/:id/set`).
+    @available(*, deprecated, message: "Use `client.skins.set(id:)` instead.")
     public func setSkin(id skinID: Int) async throws {
-        try await client.setSkin(id: skinID)
+        try await client.skins.set(id: skinID)
     }
 
     /// Activates a site skin for any `AO3SkinModel`.
+    @available(*, deprecated, message: "Use `client.skins.set(_:)` instead.")
     public func setSkin<Skin: AO3SkinModel>(_ skin: Skin) async throws {
-        try await client.setSkin(id: skin.id)
+        try await client.skins.set(skin)
     }
 
     /// Reverts the account to AO3's default site skin (`POST /skins/unset`).
+    @available(*, deprecated, message: "Use `client.skins.unset()` instead.")
     public func unsetSkin() async throws {
-        try await client.unsetSkin()
+        try await client.skins.unset()
     }
 
     /// Fetches full skin details (including CSS) by numeric skin ID (`/skins/:id`).
+    @available(*, deprecated, message: "Use `client.skins.details(for:fallbackStrategy:)` instead.")
     public func skinDetails(
         for skinID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3SkinDetails> {
-        try await client.fetchSkinDetails(id: skinID, fallbackStrategy: fallbackStrategy)
+        try await client.skins.details(for: skinID, fallbackStrategy: fallbackStrategy)
     }
 
     /// Fetches full skin details for any `AO3SkinModel`.
+    @available(*, deprecated, message: "Use `client.skins.details(for:fallbackStrategy:)` instead.")
     public func skinDetails<Skin: AO3SkinModel>(
         for skin: Skin,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3SkinDetails> {
-        try await client.fetchSkinDetails(id: skin.id, fallbackStrategy: fallbackStrategy)
+        try await client.skins.details(for: skin, fallbackStrategy: fallbackStrategy)
     }
 
     /// Previews a site skin for the current session without saving it to preferences (`GET /skins/:id/preview`).
+    @available(*, deprecated, message: "Use `client.skins.preview(id:)` instead.")
     public func previewSkin(id skinID: Int) async throws {
-        try await client.previewSkin(id: skinID)
+        try await client.skins.preview(id: skinID)
     }
 
     /// Previews any `AO3SkinModel` for the current session.
+    @available(*, deprecated, message: "Use `client.skins.preview(_:)` instead.")
     public func previewSkin<Skin: AO3SkinModel>(_ skin: Skin) async throws {
-        try await client.previewSkin(id: skin.id)
+        try await client.skins.preview(skin)
     }
 
     /// Creates a new site or work skin (`POST /skins`), returning the created skin ID if parsed.
+    @available(*, deprecated, message: "Use `client.skins.create(_:)` instead.")
     @discardableResult
     public func createSkin(_ draft: AO3SkinDraft) async throws -> Int? {
-        try await client.createSkin(draft)
+        try await client.skins.create(draft)
     }
 
     /// Updates an existing custom skin by ID (`PATCH /skins/:id`).
+    @available(*, deprecated, message: "Use `client.skins.update(id:draft:)` instead.")
     public func updateSkin(id skinID: Int, draft: AO3SkinDraft) async throws {
-        try await client.updateSkin(id: skinID, draft: draft)
+        try await client.skins.update(id: skinID, draft: draft)
     }
 
     /// Updates an existing custom skin for any `AO3SkinModel`.
+    @available(*, deprecated, message: "Use `client.skins.update(_:draft:)` instead.")
     public func updateSkin<Skin: AO3SkinModel>(_ skin: Skin, draft: AO3SkinDraft) async throws {
-        try await client.updateSkin(id: skin.id, draft: draft)
+        try await client.skins.update(skin, draft: draft)
     }
 
     /// Permanently deletes a custom skin by ID (`DELETE /skins/:id`).
+    @available(*, deprecated, message: "Use `client.skins.delete(id:)` instead.")
     public func deleteSkin(id skinID: Int) async throws {
-        try await client.deleteSkin(id: skinID)
+        try await client.skins.delete(id: skinID)
     }
 
     /// Permanently deletes a custom skin for any `AO3SkinModel`.
+    @available(*, deprecated, message: "Use `client.skins.delete(_:)` instead.")
     public func deleteSkin<Skin: AO3SkinModel>(_ skin: Skin) async throws {
-        try await client.deleteSkin(id: skin.id)
+        try await client.skins.delete(skin)
     }
 
     // MARK: User Preferences
@@ -703,13 +718,15 @@ public struct AO3AccountAPI: Sendable {
     // MARK: Invite Queue & Invitations
 
     /// Adds an email address to AO3's public invitation queue (`POST /invite_requests`).
+    @available(*, deprecated, message: "Use `client.site.requestInvitation(email:)` instead.")
     public func requestInvitation(email: String) async throws {
-        try await client.requestInvitation(email: email)
+        try await client.site.requestInvitation(email: email)
     }
 
     /// Checks the invitation queue position and estimated send date for an email address.
+    @available(*, deprecated, message: "Use `client.site.inviteQueueStatus(for:)` instead.")
     public func inviteQueueStatus(for email: String) async throws -> AO3InviteQueueStatus {
-        try await client.fetchInviteQueueStatus(email: email)
+        try await client.site.inviteQueueStatus(for: email)
     }
 
     /// Fetches the authenticated user's available and sent AO3 invitations.
@@ -931,25 +948,23 @@ public struct AO3AccountAPI: Sendable {
     }
 
     /// Streams pages of public AO3 site skins lazily one page at a time.
+    @available(*, deprecated, message: "Use `client.skins.publicPages(startingAt:maxPages:fallbackStrategy:)` instead.")
     public func publicSkinsPages(
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) -> AO3PageSequence<AO3Skin> {
-        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
-            try await self.publicSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
-        }
+        client.skins.publicPages(startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 
     /// Streams pages of the authenticated user's custom site and work skins lazily one page at a time.
+    @available(*, deprecated, message: "Use `client.skins.userPages(startingAt:maxPages:fallbackStrategy:)` instead.")
     public func userSkinsPages(
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) -> AO3PageSequence<AO3Skin> {
-        AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
-            try await self.userSkinsPage(page: page, fallbackStrategy: fallbackStrategy)
-        }
+        client.skins.userPages(startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 
     /// Streams pages of the user's unposted draft works lazily one page at a time.
