@@ -59,7 +59,11 @@ public struct AO3Collection: Identifiable, Sendable, Codable, AO3CollectionModel
     public static var responseType: ResponseType { return .collection }
     
     public var url: URL? {
-        return URL(string: "https://archiveofourown.org/collections/\(id)")
+        url(host: .main)
+    }
+
+    public func url(host: AO3Host = .main) -> URL? {
+        AO3Endpoint.collection(name: id, route: .main).url(host: host)
     }
     
     public init(

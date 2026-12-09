@@ -67,10 +67,14 @@ public struct AO3ChapterLink: Identifiable, Sendable, Codable, Hashable, Equatab
     }
     
     public var url: URL? {
+        url(host: .main)
+    }
+
+    public func url(host: AO3Host = .main) -> URL? {
         if let workID {
-            return URL(string: "https://archiveofourown.org/works/\(workID)/chapters/\(self.id)")
+            return AO3Endpoint.work(id: workID, route: .chapters(.show(id: self.id))).url(host: host)
         } else {
-            return URL(string: "https://archiveofourown.org/chapters/\(self.id)")
+            return AO3Endpoint.chapter(id: self.id, route: .main).url(host: host)
         }
     }
     

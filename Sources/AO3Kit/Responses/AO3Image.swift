@@ -28,5 +28,9 @@ public struct AO3Image: Identifiable, Sendable, Codable, Hashable {
 
 
 public extension AO3Image {
-    static let defaultLight: AO3Image = AO3Image(source: "https://archiveofourown.org/images/skins/iconsets/default/icon_user.png")
+    static let defaultLight: AO3Image = defaultLight(host: .main)
+
+    static func defaultLight(host: AO3Host = .main) -> AO3Image {
+        AO3Image(source: "https://\(host.rawValue)/images/skins/iconsets/default/icon_user.png")
+    }
 }

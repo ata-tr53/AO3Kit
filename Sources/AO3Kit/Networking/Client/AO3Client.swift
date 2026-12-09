@@ -17,7 +17,7 @@ import OSLog
 
 @Observable
 public final class AO3Client: Sendable {
-    public static let version = AO3KitVersion(0, 3, 2)
+    public static let version = AO3KitVersion(0, 4, 0)
     
     internal let session: URLSession
     internal let cookieStorage: HTTPCookieStorage?

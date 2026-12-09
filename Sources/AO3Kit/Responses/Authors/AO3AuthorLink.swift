@@ -22,15 +22,27 @@ public struct AO3AuthorLink: Identifiable, Sendable, Codable, Hashable, AO3Autho
     public static var responseType: ResponseType { return .user }
     
     public var url: URL? {
-        return URL(string: "https://archiveofourown.org/users/\(id)")
+        url(host: .main)
+    }
+
+    public func url(host: AO3Host = .main) -> URL? {
+        AO3Endpoint.user(username: id, route: .dashboard).url(host: host)
     }
     
     public var profileURL: URL? {
-        return URL(string: "https://archiveofourown.org/users/\(id)/profile")
+        profileURL(host: .main)
+    }
+
+    public func profileURL(host: AO3Host = .main) -> URL? {
+        AO3Endpoint.user(username: id, route: .profile).url(host: host)
     }
     
     public var profileImageURL: URL? {
-        return self.profilePicture?.url ?? URL(string: "https://archiveofourown.org/images/skins/iconsets/default/icon_user.png")
+        profileImageURL(host: .main)
+    }
+
+    public func profileImageURL(host: AO3Host = .main) -> URL? {
+        self.profilePicture?.url ?? AO3Image.defaultLight(host: host).url
     }
     
     public var username: String { self.id }

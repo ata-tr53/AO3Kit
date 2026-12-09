@@ -5,7 +5,7 @@ All notable changes to `AO3Kit` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-09
 
 ### Added
 - **Dedicated `client.comments` & `client.kudos` API Scopes:** Added `AO3CommentsAPI` (`client.comments`) for all comment reading, unified posting via `AO3CommentAuthor` (`.defaultPseud`, `.pseud(...)`, `.guest(name:email:)`, with `AO3ClientError.requiresGuestSession` when attempting a guest comment while signed in), editing, deleting, moderation, and unreviewed queue operations, and `AO3KudosAPI` (`client.kudos`) for listing and leaving kudos across works and AO3 Admin Posts.
@@ -14,11 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Subscription Targets, Filtering & ID Deletion (`client.account`):** Added `AO3SubscriptionTarget` (`.work(id:)`, `.series(id:)`, `.user(id:)`), `AO3SubscriptionFilter` (`.works`, `.series`, `.users`), `addSubscription(for: AO3SubscriptionTarget)`, `deleteSubscription(id:)`, and optional `filter:` support on `subscriptionsPage`, `allSubscriptions`, `subscriptionsPages`, and `deleteAllSubscriptions`. Fixed user-profile cache invalidation and AO3's `"successfully unsubscribed"` notice matching on subscription mutations.
 - **Broader Muting & Blocking (`client.account`):** Broadened `block(_:)` and `mute(_:)` to accept any `AO3AuthorModel` (such as `AO3AuthorLink`, `AO3AuthorPseudLink`, or `AO3PersonSearchResult`), added `block(username:)`, `mute(username:)`, `unblock(id:)`, and `unmute(id:)`, switched `MutedBlockedPOST` from hardcoded `archiveofourown.org` strings to `AO3Endpoint`, and moved cache invalidation to run after confirmation succeeds.
 - **Dedicated `client.skins` Scope & Public Invite Queue on `client.site`:** Added `AO3SkinsAPI` (`client.skins`) for public/user skin browsing (`publicPage`, `allPublic`, `publicPages`, `userPage`, `allUser`, `userPages`), `details(for:)`, `preview`, `set`, `unset`, and custom skin CRUD (`create`, `update`, `delete`), and moved public invitation queue methods (`requestInvitation(email:)`, `inviteQueueStatus(for:)`) onto `AO3SiteAPI` (`client.site`).
-- **Configurable AO3 Mirror Host (`AO3Host`):** Added `AO3Host` (`main`, `usableHosts`, `canBeUsedAsHost`), `AO3Client.host` (`@Observable`), `AO3Client.setHost(_:)` (throwing `AO3ClientError.unsupportedHost(_:)` for redirect/legacy hosts like `.short` and `.insecure`), and `host:` parameters on `AO3Client.init` and `AO3Endpoint.url(page:host:bypassAdultBlock:)`, routing all GET, POST (`Referer`/`Origin`), cookie, and AO3-hosted image requests through the active host.
+- **Configurable AO3 Mirror Host (`AO3Host`):** Added `AO3Host` (`main`, `usableHosts`, `canBeUsedAsHost`), `AO3Client.host` (`@Observable`), `AO3Client.setHost(_:)` (throwing `AO3ClientError.unsupportedHost(_:)` for redirect/legacy hosts like `.short` and `.insecure`), and `host:` parameters on `AO3Client.init`, `AO3Endpoint.url(page:host:bypassAdultBlock:)`, and response model URL helpers (`AO3ChapterLink.url(host:)`, `AO3AuthorLink.url(host:)`/`profileURL(host:)`/`profileImageURL(host:)`, `AO3Collection.url(host:)`, `AO3Image.defaultLight(host:)`), routing all GET, POST (`Referer`/`Origin`), cookie, and AO3-hosted image requests through the active host.
 - **Batch Work, Series & Pseud-Scoped Orphaning:** Added `client.works.orphan(ids:useDefaultPseud:pseudID:)`, `client.series.orphan(id:useDefaultPseud:pseudID:)` (plus `AO3SeriesModel` overload), and optional `pseudID:` scoping across all `orphan` overloads.
 
 ### Changed
 - **Safer `AO3Client` Defaults:** Changed `bypassAdultBlock` to default to `false` and `restrictImagesToAO3Hosts` to default to `true` across both `AO3Client` initializers, and updated `README.md`, `PRIVACY.md`, and DocC documentation accordingly.
+- **Removed Unused Error Case:** Removed unused `AO3ClientError.notImplemented`.
+- **Version Bump:** Updated `AO3Client.version` to `0.4.0`.
 
 ### Fixed
 - **Authenticated Comment Replies Form Endpoint:** Fixed `AO3CommentTarget.comment(id:).commentHostEndpoint` to target `/comments/:id/comments/new` instead of `/comments/:id` (`comments/show.html.erb` does not render `_comment_form`), preventing `AO3ClientError.pseudNotFound` when posting authenticated replies.

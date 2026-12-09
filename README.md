@@ -33,7 +33,7 @@ Add `AO3Kit` to your `Package.swift` dependencies (pin to minor versions during 
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.3.2"))
+    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.4.0"))
 ]
 ```
 
@@ -56,7 +56,7 @@ import AO3Kit
 let client = AO3Client()
 ```
 
-For production apps, you can use `AO3Session.makeDefault(...)` or `AO3Session.makeEphemeral(...)` for custom timeouts and isolated cookie storage (or `AO3Session.makeMock { ... }` in tests), adjust `maxAutomaticRetryAfter` (defaults to `30` seconds before failing fast with `.rateLimited(retryAfter:)`), or pass `restrictImagesToAO3Hosts: false` to allow non-AO3 image hosts (defaults to `true`, restricting `client.images` to AO3 hosts). `bypassAdultBlock` is `@Observable` and defaults to `false` (clearing any stale `view_adult` cookie); pass `bypassAdultBlock: true` or enable it after the user consents to adult content.
+For production apps, you can use `AO3Session.makeDefault(...)` or `AO3Session.makeEphemeral(...)` for custom timeouts and isolated cookie storage (or `AO3Session.makeMock { ... }` in tests), select an official AO3 mirror via `host:` / `@Observable` `client.host` (`AO3Host.usableHosts`), adjust `maxAutomaticRetryAfter` (defaults to `30` seconds before failing fast with `.rateLimited(retryAfter:)`), or pass `restrictImagesToAO3Hosts: false` to allow non-AO3 image hosts (defaults to `true`, restricting `client.images` to AO3 hosts). `bypassAdultBlock` is `@Observable` and defaults to `false` (clearing any stale `view_adult` cookie); pass `bypassAdultBlock: true` or enable it after the user consents to adult content.
 
 ### Fetch a Work and Its Chapters
 
