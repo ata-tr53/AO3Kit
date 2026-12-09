@@ -345,6 +345,64 @@ struct ClientIntegrationTests {
         ])
     }
 
+    // MARK: - Subscriptions Target, Filtering & Deletion
+
+    @Test("Supports AO3SubscriptionTarget, filtered subscription listing, and ID-based deletion")
+    func subscriptionsTargetAndFilter() async throws {
+        let capturedRequests = Mutex<[(method: String, url: String, body: String)]>([])
+
+        let session = AO3Session.makeMock { request in
+            let method = request.httpMethod?.uppercased() ?? "GET"
+            let urlStr = request.url?.absoluteString ?? ""
+            let body = Self.requestBodyString(from: request)
+            capturedRequests.withLock { $0.append((method, urlStr, body)) }
+
+            if method == "POST" {
+                if request.url?.path.hasSuffix("/subscriptions/777") == true {
+                    return (Data("You have successfully unsubscribed from Test Work.".utf8), Self.httpResponse(for: request, statusCode: 200))
+                }
+                return (Data("You are now following Test Series.".utf8), Self.httpResponse(for: request, statusCode: 200))
+            }
+
+            let html = """
+            <html>
+            <head><meta name="csrf-token" content="sub-csrf" /></head>
+            <body>
+              <div id="greeting"><a href="/users/test_reader">Hi, test_reader!</a></div>
+              <div id="main">
+                <dl class="subscription index group">
+                  <dt><a href="/series/42">Test Series</a></dt>
+                  <dd><form class="edit_subscription" id="edit_subscription_777" action="/users/test_reader/subscriptions/777"><input type="submit" value="Unsubscribe" /></form></dd>
+                </dl>
+              </div>
+            </body>
+            </html>
+            """
+            return (Data(html.utf8), Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+        client.cachedUsername = "test_reader"
+
+        let filteredPage = try await client.account.subscriptionsPage(filter: .series)
+        #expect(filteredPage.value.items.count == 1)
+        #expect(filteredPage.value.items.first?.id == 777)
+
+        try await client.account.addSubscription(for: .series(id: 42))
+        try await client.account.deleteSubscription(id: 777)
+        try await client.account.deleteAllSubscriptions(filter: .works)
+
+        let requests = capturedRequests.withLock { $0 }
+        #expect(requests.contains { $0.method == "GET" && $0.url.contains("/users/test_reader/subscriptions?type=series") })
+        #expect(requests.contains { $0.method == "POST" && $0.body.contains("subscribable_type") && $0.body.contains("Series") && $0.body.contains("42") })
+        #expect(requests.contains { $0.method == "POST" && $0.url.contains("/users/test_reader/subscriptions/777") && $0.body.contains("_method=delete") })
+        #expect(requests.contains { $0.method == "POST" && $0.url.contains("/users/test_reader/subscriptions/delete_all?type=works") })
+    }
+
     // MARK: - AO3PageSequence Lazy Pagination
 
     @Test("AO3PageSequence fetches lazily and stops immediately on break or maxPages")

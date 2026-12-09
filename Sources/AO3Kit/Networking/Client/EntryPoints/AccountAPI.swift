@@ -137,17 +137,19 @@ public struct AO3AccountAPI: Sendable {
     
     // MARK: Subscriptions
     
-    /// Fetches a single page of the user's active subscriptions (`/users/:username/subscriptions`).
+    /// Fetches a single page of the user's active subscriptions (`/users/:username/subscriptions`), optionally filtered by type.
     public func subscriptionsPage(
+        filter: AO3SubscriptionFilter? = nil,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Subscription>> {
         let username = try await client.resolveCurrentUsername()
-        return try await client.fetchSubscriptionsPage(for: username, page: page, fallbackStrategy: fallbackStrategy)
+        return try await client.fetchSubscriptionsPage(for: username, filter: filter, page: page, fallbackStrategy: fallbackStrategy)
     }
     
-    /// Fetches the user's active subscriptions across pages up to `maxPages`.
+    /// Fetches the user's active subscriptions across pages up to `maxPages`, optionally filtered by type.
     public func allSubscriptions(
+        filter: AO3SubscriptionFilter? = nil,
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
@@ -155,6 +157,7 @@ public struct AO3AccountAPI: Sendable {
         let username = try await client.resolveCurrentUsername()
         return try await client.fetchAllSubscriptions(
             for: username,
+            filter: filter,
             maxPages: maxPages,
             fallbackStrategy: fallbackStrategy,
             progressHandler: progressHandler
@@ -164,6 +167,11 @@ public struct AO3AccountAPI: Sendable {
     /// Subscribes to or unsubscribes from any `AO3Subscribable` target (work, series, or user) based on its current state.
     public func toggleSubscription<Target: AO3Subscribable>(for target: Target) async throws {
         try await client.toggleSubscription(for: target)
+    }
+    
+    /// Subscribes to a work, series, or user by `AO3SubscriptionTarget` without requiring full metadata first.
+    public func addSubscription(for target: AO3SubscriptionTarget) async throws {
+        try await client.addSubscription(for: target)
     }
     
     /// Subscribes to any `AO3Subscribable` target (work, series, or user).
@@ -176,14 +184,19 @@ public struct AO3AccountAPI: Sendable {
         try await client.deleteSubscription(for: target)
     }
     
+    /// Deletes a subscription by its numeric subscription record ID.
+    public func deleteSubscription(id subscriptionID: Int) async throws {
+        try await client.deleteSubscription(id: subscriptionID)
+    }
+    
     /// Deletes a specific `AO3Subscription` record.
     public func deleteSubscription(for subscription: AO3Subscription) async throws {
         try await client.deleteSubscription(for: subscription)
     }
 
-    /// Permanently deletes all subscriptions for the authenticated user.
-    public func deleteAllSubscriptions() async throws {
-        try await client.deleteAllSubscriptions()
+    /// Permanently deletes all subscriptions for the authenticated user, optionally restricted to a specific `AO3SubscriptionFilter`.
+    public func deleteAllSubscriptions(filter: AO3SubscriptionFilter? = nil) async throws {
+        try await client.deleteAllSubscriptions(filter: filter)
     }
     
     // MARK: Muted & Blocked Users
@@ -873,14 +886,15 @@ public struct AO3AccountAPI: Sendable {
         }
     }
 
-    /// Streams pages of active subscriptions lazily one page at a time.
+    /// Streams pages of active subscriptions lazily one page at a time, optionally filtered by type.
     public func subscriptionsPages(
+        filter: AO3SubscriptionFilter? = nil,
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) -> AO3PageSequence<AO3Subscription> {
         AO3PageSequence(startingAt: startPage, maxPages: maxPages) { [self] page in
-            try await self.subscriptionsPage(page: page, fallbackStrategy: fallbackStrategy)
+            try await self.subscriptionsPage(filter: filter, page: page, fallbackStrategy: fallbackStrategy)
         }
     }
 

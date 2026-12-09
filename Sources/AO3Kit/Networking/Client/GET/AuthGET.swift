@@ -72,29 +72,53 @@ internal extension AO3Client {
     }
 
     // MARK: - Subscriptions API
-    
+
     func fetchSubscriptionsPage(
         for username: String,
+        filter: AO3SubscriptionFilter? = nil,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3PaginatedResult<AO3Subscription>> {
+        guard let filter else {
+            return try await self.fetchPaginated(
+                endpoint: .user(username: username, route: .subscriptions),
+                page: page,
+                fallbackStrategy: fallbackStrategy,
+                parser: AO3Parser.parseSubscriptions
+            )
+        }
+        guard let baseURL = AO3Endpoint.user(username: username, route: .subscriptions).url() else {
+            throw AO3ClientError.invalidURL
+        }
         return try await self.fetchPaginated(
-            endpoint: .user(username: username, route: .subscriptions),
+            url: appendSubscriptionFilter(filter, to: baseURL),
             page: page,
             fallbackStrategy: fallbackStrategy,
             parser: AO3Parser.parseSubscriptions
         )
     }
-    
+
     func fetchAllSubscriptions(
         for username: String,
+        filter: AO3SubscriptionFilter? = nil,
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
     ) async throws -> AO3Loaded<[AO3Subscription]> {
-        
+        guard let filter else {
+            return try await self.fetchAllItems(
+                endpoint: .user(username: username, route: .subscriptions),
+                maxPages: maxPages,
+                progressHandler: progressHandler,
+                fallbackStrategy: fallbackStrategy,
+                parser: AO3Parser.parseSubscriptions
+            )
+        }
+        guard let baseURL = AO3Endpoint.user(username: username, route: .subscriptions).url() else {
+            throw AO3ClientError.invalidURL
+        }
         return try await self.fetchAllItems(
-            endpoint: .user(username: username, route: .subscriptions),
+            url: appendSubscriptionFilter(filter, to: baseURL),
             maxPages: maxPages,
             progressHandler: progressHandler,
             fallbackStrategy: fallbackStrategy,
