@@ -27,6 +27,7 @@ public final class AO3Client: Sendable {
     public let cache: AO3Cache
     internal let imageStore: AO3ImageStore
     internal let taskTracker = AO3TaskTracker()
+    internal let statusMonitor: AO3StatusMonitor
     
     @ObservationIgnored
     private let bypassAdultBlockLock: Mutex<Bool>
@@ -152,6 +153,11 @@ public final class AO3Client: Sendable {
         self.cullRequestsOnOutage = cullRequestsOnOutage
         self.maxAutomaticRetryAfter = max(0, maxAutomaticRetryAfter)
         self.restrictImagesToAO3Hosts = restrictImagesToAO3Hosts
+        
+        self.statusMonitor = AO3StatusMonitor(
+            session: session,
+            userAgent: userAgent
+        )
         
         if !bypassAdultBlock {
             deleteAdultBlockBypassCookie()
@@ -835,7 +841,7 @@ public final class AO3Client: Sendable {
         var attempt = 0
         
         if cullRequestsOnOutage {
-            let status = try? await AO3StatusMonitor.shared.currentStatus()
+            let status = try? await self.statusMonitor.currentStatus()
             if let isOperational = status?.isOperational, !isOperational {
                 Logger.network.error("Request culled due to known system outage.")
                 throw AO3ClientError.systemOutage

@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Cache Identity on `AO3Loaded`:** Attached optional `cacheID: AO3CacheID?` and `cacheKey: String?` metadata to `AO3Loaded<Value>` (populated automatically by `AO3Client` and preserved across `map(_:)`) so consumers can match invalidation events directly against loaded results.
 - **SwiftUI Invalidation View Modifiers:** Added Apple-platform `#if canImport(SwiftUI)` `View` modifiers (`onAO3Invalidation(of:in:perform:)` accepting either an `AO3Loaded<Value>?` or an `AO3Endpoint`, with `AO3Cache` and `AO3Client` overloads) built on `.task(id:)`.
 
+### Changed
+- **Per-Client `AO3StatusMonitor` Session & User-Agent:** Scoped `client.status` to a per-`AO3Client` `AO3StatusMonitor` configured with the client's `session` (defaulting to `AO3Session.default`) and `userAgent` (propagating `User-Agent` and `AO3Session.makeMock` isolation headers, and using memory-only caching for mock sessions).
+
+### Deprecated
+- **`AO3StatusMonitor.shared`:** Deprecated in favor of `client.status` on an `AO3Client` instance.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

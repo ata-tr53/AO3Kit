@@ -48,7 +48,7 @@ public extension AO3Client {
     var images: AO3ImagesAPI { AO3ImagesAPI(client: self) }
 
     /// OTW / AO3 operational status and recent incident history.
-    var status: AO3StatusMonitor { .shared }
+    var status: AO3StatusMonitor { self.statusMonitor }
 
     /// Public and custom AO3 site/work skins: browsing, details/CSS, previewing, activating, and CRUD.
     var skins: AO3SkinsAPI { AO3SkinsAPI(client: self) }

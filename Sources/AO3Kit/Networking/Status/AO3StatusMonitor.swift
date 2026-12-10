@@ -12,11 +12,14 @@ import FoundationNetworking
 
 public actor AO3StatusMonitor {
     
+    @available(*, deprecated, message: "Use client.status on an AO3Client instance instead.")
     public static let shared = AO3StatusMonitor()
     
     private let cache: AO3Cache
     private let taskTracker = AO3TaskTracker()
     private let session: URLSession
+    private let userAgent: String
+    private let mockID: String?
     
     private let statusCacheKey = "OTW_System_Status"
     private let incidentsCacheKey = "OTW_Recent_Incidents"
@@ -31,13 +34,23 @@ public actor AO3StatusMonitor {
     private let outageCacheTTL: TimeInterval = 120
     private var lastFailureDate: Date? = nil
     
-    public init(session: URLSession = .shared, requestTimeout: TimeInterval = 12) {
+    public init(
+        session: URLSession = AO3Session.default,
+        userAgent: AO3UserAgent = .default,
+        requestTimeout: TimeInterval = 12
+    ) {
+        let sessionConfig = session.configuration
+        let mockID = sessionConfig.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String
+        let isMockSession = mockID != nil || (sessionConfig.protocolClasses?.contains(where: { $0 == AO3MockURLProtocol.self }) ?? false)
+        
         self.session = session
+        self.userAgent = userAgent.value
+        self.mockID = mockID
         self.requestTimeout = requestTimeout
         self.cache = AO3Cache(
             diskDirectoryName: "AO3KitStatusCache",
             defaultTTL: 600,
-            storageStrategy: .both,
+            storageStrategy: isMockSession ? .memoryOnly : .both,
             expirationStrategy: .keepUntilReplaced,
             memoryCountLimit: 4,
             diskByteLimit: 1024 * 1024
@@ -45,7 +58,12 @@ public actor AO3StatusMonitor {
     }
     
     private func makeRequest(url: URL) -> URLRequest {
-        URLRequest(url: url, timeoutInterval: requestTimeout)
+        var request = URLRequest(url: url, timeoutInterval: requestTimeout)
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        if let mockID {
+            request.setValue(mockID, forHTTPHeaderField: AO3MockURLProtocol.mockIDHeader)
+        }
+        return request
     }
     
     // MARK: - Endpoints
