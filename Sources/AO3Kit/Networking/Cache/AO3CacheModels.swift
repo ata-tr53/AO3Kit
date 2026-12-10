@@ -66,14 +66,23 @@ public enum AO3DataSource: Sendable, Equatable, Hashable, Codable {
     }
 }
 
-/// Wraps a fetched AO3Kit value alongside its `AO3DataSource` provenance.
+/// Wraps a fetched AO3Kit value alongside its `AO3DataSource` provenance and optional cache identity.
 public struct AO3Loaded<Value: Sendable>: Sendable {
     public let value: Value
     public let source: AO3DataSource
+    public let cacheID: AO3CacheID?
+    public let cacheKey: String?
 
-    public init(value: Value, source: AO3DataSource) {
+    public init(
+        value: Value,
+        source: AO3DataSource,
+        cacheID: AO3CacheID? = nil,
+        cacheKey: String? = nil
+    ) {
         self.value = value
         self.source = source
+        self.cacheID = cacheID
+        self.cacheKey = cacheKey
     }
 
     public var isFromCache: Bool { source.isFromCache }
@@ -81,13 +90,97 @@ public struct AO3Loaded<Value: Sendable>: Sendable {
     public var cachedAt: Date? { source.cachedAt }
 
     public func map<U: Sendable>(_ transform: (Value) throws -> U) rethrows -> AO3Loaded<U> {
-        AO3Loaded<U>(value: try transform(value), source: source)
+        AO3Loaded<U>(
+            value: try transform(value),
+            source: source,
+            cacheID: cacheID,
+            cacheKey: cacheKey
+        )
     }
 }
 
 extension AO3Loaded: Equatable where Value: Equatable {}
 extension AO3Loaded: Hashable where Value: Hashable {}
-extension AO3Loaded: Codable where Value: Codable {}
+extension AO3Loaded: Codable where Value: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case value
+        case source
+        case cacheKey
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.value = try container.decode(Value.self, forKey: .value)
+        self.source = try container.decode(AO3DataSource.self, forKey: .source)
+        self.cacheID = nil
+        self.cacheKey = try container.decodeIfPresent(String.self, forKey: .cacheKey)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(value, forKey: .value)
+        try container.encode(source, forKey: .source)
+        try container.encodeIfPresent(cacheKey, forKey: .cacheKey)
+    }
+}
+
+/// Describes a cache invalidation, deletion, or full-clear event emitted by ``AO3Cache``.
+public struct AO3CacheInvalidation: Sendable, Equatable, Hashable {
+    /// Why the affected cache entries became invalid.
+    public enum Reason: Sendable, Equatable, Hashable {
+        /// One or more entries were expired via `invalidate(...)`.
+        case invalidated
+        /// One or more entries were removed via `delete(...)`.
+        case deleted
+        /// The entire cache was cleared via `clearAll()`.
+        case clearedAll
+    }
+
+    public let reason: Reason
+    /// Resolved cache keys affected by this event. Empty for `.clearedAll`.
+    public let keys: Set<String>
+    /// Typed endpoints affected as a whole by this event (including cascaded `relatedEndpoints`). Empty for `.clearedAll`, manual-key-only targets, or raw string-key invalidations.
+    public let endpoints: Set<AO3Endpoint>
+
+    public init(reason: Reason, keys: Set<String>, endpoints: Set<AO3Endpoint>) {
+        self.reason = reason
+        self.keys = keys
+        self.endpoints = endpoints
+    }
+
+    /// Returns `true` if this event invalidates or removes the given loaded result.
+    public func affects<Value: Sendable>(_ loaded: AO3Loaded<Value>) -> Bool {
+        if reason == .clearedAll { return true }
+        if let cacheKey = loaded.cacheKey, keys.contains(cacheKey) {
+            return true
+        }
+        if let cacheID = loaded.cacheID {
+            if endpoints.contains(cacheID.endpoint) {
+                return true
+            }
+            if loaded.cacheKey == nil {
+                if keys.contains(cacheID.id) {
+                    return true
+                }
+                let prefix = cacheID.id + "-"
+                if keys.contains(where: { $0.hasPrefix(prefix) }) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    /// Returns `true` if this event invalidates or removes the given endpoint (including any of its sub-keys).
+    public func affects(_ endpoint: AO3Endpoint) -> Bool {
+        if reason == .clearedAll { return true }
+        if endpoints.contains(endpoint) { return true }
+        let baseKey = AO3CacheID(endpoint: endpoint).id
+        if keys.contains(baseKey) { return true }
+        let prefix = baseKey + "-"
+        return keys.contains { $0.hasPrefix(prefix) }
+    }
+}
 
 public enum AO3CacheFallbackStrategy: Sendable {
     /// If the network fetch fails, return the expired/stale cached data if available.

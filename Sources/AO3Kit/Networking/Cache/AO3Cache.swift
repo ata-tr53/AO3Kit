@@ -54,6 +54,7 @@ public actor AO3Cache {
     
     private var trackedKeys: Set<String> = []
     private var fileNameToKey: [String: String] = [:]
+    private var invalidationContinuations: [UUID: AsyncStream<AO3CacheInvalidation>.Continuation] = [:]
     
     private let memoryCache = NSCache<NSString, MemoryEntry>()
     
@@ -103,6 +104,41 @@ public actor AO3Cache {
         }
     }
     
+    deinit {
+        for continuation in invalidationContinuations.values {
+            continuation.finish()
+        }
+    }
+    
+    // MARK: - Invalidation Stream
+    
+    /// Returns an `AsyncStream` that yields an ``AO3CacheInvalidation`` whenever entries in this cache
+    /// are invalidated, deleted, or cleared.
+    ///
+    /// The stream automatically unregisters itself when the consuming task is cancelled or finishes.
+    public func invalidations() -> AsyncStream<AO3CacheInvalidation> {
+        let id = UUID()
+        return AsyncStream { continuation in
+            self.invalidationContinuations[id] = continuation
+            continuation.onTermination = { [weak self] _ in
+                Task {
+                    await self?.removeInvalidationContinuation(id: id)
+                }
+            }
+        }
+    }
+    
+    private func removeInvalidationContinuation(id: UUID) {
+        invalidationContinuations.removeValue(forKey: id)
+    }
+    
+    private func emitInvalidation(_ event: AO3CacheInvalidation) {
+        guard !invalidationContinuations.isEmpty else { return }
+        for continuation in invalidationContinuations.values {
+            continuation.yield(event)
+        }
+    }
+    
     // MARK: - Write (AO3CacheID / Manual Key)
     
     public func set<T: Codable & Sendable>(
@@ -111,7 +147,7 @@ public actor AO3Cache {
         manualKey: String? = nil,
         ttl: TimeInterval? = nil
     ) throws {
-        guard let key = resolveKey(id: id, manualKey: manualKey) else { return }
+        guard let key = Self.resolveKey(id: id, manualKey: manualKey) else { return }
         
         let now = Date()
         let expiration = now.addingTimeInterval(ttl ?? defaultTTL)
@@ -154,7 +190,7 @@ public actor AO3Cache {
         manualKey: String? = nil,
         as type: T.Type = T.self
     ) throws -> AO3CacheResponse<T> {
-        guard let key = resolveKey(id: id, manualKey: manualKey) else {
+        guard let key = Self.resolveKey(id: id, manualKey: manualKey) else {
             return AO3CacheResponse(data: nil, state: .notFound)
         }
         
@@ -222,8 +258,11 @@ public actor AO3Cache {
         manualKey: String? = nil,
         minimumRelation: AO3CacheRelation? = .immediate
     ) {
-        let keys = collectTargetKeys(for: id, manualKey: manualKey, minimumRelation: minimumRelation)
-        expireKeys(keys)
+        let targets = collectTargets(for: id, manualKey: manualKey, minimumRelation: minimumRelation)
+        expireKeys(targets.keys)
+        if !targets.keys.isEmpty || !targets.endpoints.isEmpty {
+            emitInvalidation(AO3CacheInvalidation(reason: .invalidated, keys: targets.keys, endpoints: targets.endpoints))
+        }
     }
     
     public func invalidate(
@@ -239,8 +278,11 @@ public actor AO3Cache {
         manualKey: String? = nil,
         minimumRelation: AO3CacheRelation? = nil
     ) {
-        let keys = collectTargetKeys(for: id, manualKey: manualKey, minimumRelation: minimumRelation)
-        removeKeys(keys)
+        let targets = collectTargets(for: id, manualKey: manualKey, minimumRelation: minimumRelation)
+        removeKeys(targets.keys)
+        if !targets.keys.isEmpty || !targets.endpoints.isEmpty {
+            emitInvalidation(AO3CacheInvalidation(reason: .deleted, keys: targets.keys, endpoints: targets.endpoints))
+        }
     }
     
     public func delete(
@@ -262,6 +304,8 @@ public actor AO3Cache {
             try? fileManager.removeItem(at: diskCacheURL)
             try? fileManager.createDirectory(at: diskCacheURL, withIntermediateDirectories: true)
         }
+        
+        emitInvalidation(AO3CacheInvalidation(reason: .clearedAll, keys: [], endpoints: []))
     }
     
     /// Sweeps the disk cache and deletes any file whose expiration date has passed.
@@ -351,29 +395,42 @@ public actor AO3Cache {
     public func invalidate(containing substring: String) {
         let matchingKeys = trackedKeys.filter { $0.localizedStandardContains(substring) }
         expireKeys(matchingKeys)
+        if !matchingKeys.isEmpty {
+            emitInvalidation(AO3CacheInvalidation(reason: .invalidated, keys: matchingKeys, endpoints: []))
+        }
     }
     
     @available(*, deprecated, message: "Use invalidate(for:manualKey:minimumRelation:) with AO3CacheID or AO3Endpoint instead.")
     public func invalidate(withPrefix prefix: String) {
         let matchingKeys = trackedKeys.filter { $0.hasPrefix(prefix) }
         expireKeys(matchingKeys)
+        if !matchingKeys.isEmpty {
+            emitInvalidation(AO3CacheInvalidation(reason: .invalidated, keys: matchingKeys, endpoints: []))
+        }
     }
     
     @available(*, deprecated, message: "Use delete(for:manualKey:minimumRelation:) with AO3CacheID or AO3Endpoint instead.")
     public func delete(containing substring: String) {
         let matchingKeys = trackedKeys.filter { $0.localizedStandardContains(substring) }
         removeKeys(matchingKeys)
+        if !matchingKeys.isEmpty {
+            emitInvalidation(AO3CacheInvalidation(reason: .deleted, keys: matchingKeys, endpoints: []))
+        }
     }
     
     @available(*, deprecated, message: "Use delete(for:manualKey:minimumRelation:) with AO3CacheID or AO3Endpoint instead.")
     public func delete(withPrefix prefix: String) {
         let matchingKeys = trackedKeys.filter { $0.hasPrefix(prefix) }
         removeKeys(matchingKeys)
+        if !matchingKeys.isEmpty {
+            emitInvalidation(AO3CacheInvalidation(reason: .deleted, keys: matchingKeys, endpoints: []))
+        }
     }
     
     // MARK: - Helpers
     
-    private func resolveKey(id: AO3CacheID?, manualKey: String?) -> String? {
+    /// Computes the canonical storage key used by ``AO3Cache`` for the given `id` and optional `manualKey`.
+    public static func resolveKey(id: AO3CacheID?, manualKey: String?) -> String? {
         switch (id, manualKey) {
         case (let id?, let manual?) where !manual.isEmpty:
             return "\(id.id)-\(manual.ao3CacheKeySafe)"
@@ -386,17 +443,20 @@ public actor AO3Cache {
         }
     }
     
-    private func collectTargetKeys(
+    private func collectTargets(
         for id: AO3CacheID?,
         manualKey: String?,
         minimumRelation: AO3CacheRelation?
-    ) -> Set<String> {
+    ) -> (keys: Set<String>, endpoints: Set<AO3Endpoint>) {
         var keys = Set<String>()
+        var endpoints = Set<AO3Endpoint>()
+        let hasManualKey = !(manualKey?.isEmpty ?? true)
         
-        if let primaryKey = resolveKey(id: id, manualKey: manualKey) {
+        if let primaryKey = Self.resolveKey(id: id, manualKey: manualKey) {
             keys.insert(primaryKey)
             // If targeting an AO3CacheID without a specific manualKey, also match sub-keyed variants (e.g. pagination).
-            if id != nil && (manualKey == nil || manualKey?.isEmpty == true) {
+            if let id, !hasManualKey {
+                endpoints.insert(id.endpoint)
                 let prefix = primaryKey + "-"
                 for tracked in trackedKeys where tracked.hasPrefix(prefix) {
                     keys.insert(tracked)
@@ -406,6 +466,7 @@ public actor AO3Cache {
         
         if let id, let minimumRelation {
             for related in id.relatedEndpoints(minimumRelation: minimumRelation) {
+                endpoints.insert(related.endpoint)
                 let relatedKey = related.id
                 keys.insert(relatedKey)
                 let prefix = relatedKey + "-"
@@ -415,7 +476,7 @@ public actor AO3Cache {
             }
         }
         
-        return keys
+        return (keys, endpoints)
     }
     
     private func expireKeys(_ keys: Set<String>) {

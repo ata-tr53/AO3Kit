@@ -186,4 +186,132 @@ struct CacheTests {
 
         await cache.clearAll()
     }
+
+    // MARK: - Invalidation Stream & AO3Loaded Identity
+
+    @Test("Emits invalidation events on invalidate, delete, and clearAll without firing on set")
+    func invalidationStreamDeliversLifecycleEvents() async throws {
+        let cache = AO3Cache(storageStrategy: .memoryOnly)
+        let workEndpoint = AO3Endpoint.work(id: 505, route: .main)
+        let otherEndpoint = AO3Endpoint.work(id: 606, route: .main)
+        let workLoaded = AO3Loaded(
+            value: SamplePayload(id: 505, title: "Target"),
+            source: .network,
+            cacheID: AO3CacheID(endpoint: workEndpoint),
+            cacheKey: AO3Cache.resolveKey(id: AO3CacheID(endpoint: workEndpoint), manualKey: nil)
+        )
+        let otherLoaded = AO3Loaded(
+            value: SamplePayload(id: 606, title: "Other"),
+            source: .network,
+            cacheID: AO3CacheID(endpoint: otherEndpoint),
+            cacheKey: AO3Cache.resolveKey(id: AO3CacheID(endpoint: otherEndpoint), manualKey: nil)
+        )
+
+        let stream = await cache.invalidations()
+        var iterator = stream.makeAsyncIterator()
+
+        // Writing should not emit an invalidation event.
+        try await cache.set(workLoaded.value, for: workEndpoint)
+
+        await cache.invalidate(for: workEndpoint)
+        let invalidated = try #require(await iterator.next())
+        #expect(invalidated.reason == .invalidated)
+        #expect(invalidated.affects(workLoaded))
+        #expect(invalidated.affects(workEndpoint))
+        #expect(!invalidated.affects(otherLoaded))
+        #expect(!invalidated.affects(otherEndpoint))
+
+        await cache.delete(for: workEndpoint)
+        let deleted = try #require(await iterator.next())
+        #expect(deleted.reason == .deleted)
+        #expect(deleted.affects(workLoaded))
+        #expect(!deleted.affects(otherLoaded))
+
+        await cache.clearAll()
+        let cleared = try #require(await iterator.next())
+        #expect(cleared.reason == .clearedAll)
+        #expect(cleared.affects(workLoaded))
+        #expect(cleared.affects(otherLoaded))
+        #expect(cleared.affects(otherEndpoint))
+    }
+
+    @Test("Invalidation events distinguish manual sub-keys and include cascaded related endpoints")
+    func invalidationStreamHandlesSubKeysAndCascadingRelations() async throws {
+        let cache = AO3Cache(storageStrategy: .memoryOnly)
+        let tagEndpoint = AO3Endpoint.tag(name: "Fluff", route: .works)
+        let tagID = AO3CacheID(endpoint: tagEndpoint)
+
+        let page1Loaded = AO3Loaded(
+            value: SamplePayload(id: 1, title: "Page 1"),
+            source: .network,
+            cacheID: tagID,
+            cacheKey: AO3Cache.resolveKey(id: tagID, manualKey: "page-1")
+        )
+        let page2Loaded = AO3Loaded(
+            value: SamplePayload(id: 2, title: "Page 2"),
+            source: .network,
+            cacheID: tagID,
+            cacheKey: AO3Cache.resolveKey(id: tagID, manualKey: "page-2")
+        )
+
+        try await cache.set(page1Loaded.value, for: tagEndpoint, manualKey: "page-1")
+        try await cache.set(page2Loaded.value, for: tagEndpoint, manualKey: "page-2")
+
+        let stream = await cache.invalidations()
+        var iterator = stream.makeAsyncIterator()
+
+        // Narrow manualKey invalidation should only affect page-2, not page-1.
+        await cache.invalidate(for: tagEndpoint, manualKey: "page-2", minimumRelation: nil)
+        let page2Event = try #require(await iterator.next())
+        #expect(page2Event.affects(page2Loaded))
+        #expect(!page2Event.affects(page1Loaded))
+        #expect(page2Event.affects(tagEndpoint))
+
+        // Whole-endpoint invalidation should affect both pages.
+        await cache.invalidate(for: tagEndpoint)
+        let wholeTagEvent = try #require(await iterator.next())
+        #expect(wholeTagEvent.affects(page1Loaded))
+        #expect(wholeTagEvent.affects(page2Loaded))
+
+        // Cascading invalidation from work .main should also affect immediate related routes (e.g. .fullWork).
+        let workMain = AO3Endpoint.work(id: 707, route: .main)
+        let workFull = AO3Endpoint.work(id: 707, route: .fullWork)
+        let fullWorkLoaded = AO3Loaded(
+            value: SamplePayload(id: 707, title: "Full Work"),
+            source: .network,
+            cacheID: AO3CacheID(endpoint: workFull),
+            cacheKey: AO3Cache.resolveKey(id: AO3CacheID(endpoint: workFull), manualKey: nil)
+        )
+
+        await cache.invalidate(for: workMain, minimumRelation: .immediate)
+        let cascadeEvent = try #require(await iterator.next())
+        #expect(cascadeEvent.affects(workMain))
+        #expect(cascadeEvent.affects(workFull))
+        #expect(cascadeEvent.affects(fullWorkLoaded))
+    }
+
+    @Test("AO3Loaded preserves cache identity across map and encodes/decodes cacheKey")
+    func loadedPreservesCacheIdentity() throws {
+        let endpoint = AO3Endpoint.work(id: 808, route: .main)
+        let cacheID = AO3CacheID(endpoint: endpoint)
+        let cacheKey = AO3Cache.resolveKey(id: cacheID, manualKey: "metadata")
+        let loaded = AO3Loaded(
+            value: SamplePayload(id: 808, title: "Original"),
+            source: .network,
+            cacheID: cacheID,
+            cacheKey: cacheKey
+        )
+
+        let mapped = loaded.map(\.title)
+        #expect(mapped.value == "Original")
+        #expect(mapped.cacheID == cacheID)
+        #expect(mapped.cacheKey == cacheKey)
+
+        let data = try JSONEncoder().encode(loaded)
+        let decoded = try JSONDecoder().decode(AO3Loaded<SamplePayload>.self, from: data)
+        #expect(decoded.value == loaded.value)
+        #expect(decoded.source == loaded.source)
+        #expect(decoded.cacheKey == cacheKey)
+        #expect(decoded.cacheID == nil)
+    }
 }

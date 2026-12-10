@@ -437,6 +437,7 @@ public final class AO3Client: Sendable {
         fallbackStrategy: AO3CacheFallbackStrategy,
         parser: @Sendable @escaping (String) throws -> [T]
     ) async throws -> AO3Loaded<AO3PaginatedResult<T>> {
+        let cacheKey = AO3Cache.resolveKey(id: cacheID, manualKey: manualKey)
         let taskKey = cacheID.map { "\($0.id)-\(manualKey)" } ?? manualKey
         var staleFallbackData: (data: AO3PaginatedResult<T>, cachedAt: Date)? = nil
 
@@ -445,10 +446,10 @@ public final class AO3Client: Sendable {
             if let data = response.data {
                 let cachedAt = response.cachedAt ?? Date()
                 if response.state == .upToDate {
-                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: false))
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: false), cacheID: cacheID, cacheKey: cacheKey)
                 }
                 if fallbackStrategy == .prioritiseCache {
-                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: true))
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: true), cacheID: cacheID, cacheKey: cacheKey)
                 }
                 staleFallbackData = (data, cachedAt)
             }
@@ -459,13 +460,13 @@ public final class AO3Client: Sendable {
                 return try await self.fetchPage(for: validURL, page: page, parser: parser)
             }
             try? await cache.set(result, for: cacheID, manualKey: manualKey)
-            return AO3Loaded(value: result, source: .network)
+            return AO3Loaded(value: result, source: .network, cacheID: cacheID, cacheKey: cacheKey)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
                 throw error
             }
             if fallbackStrategy == .useCache, let stale = staleFallbackData, Self.isTransientError(error) {
-                return AO3Loaded(value: stale.data, source: .cache(cachedAt: stale.cachedAt, isStale: true))
+                return AO3Loaded(value: stale.data, source: .cache(cachedAt: stale.cachedAt, isStale: true), cacheID: cacheID, cacheKey: cacheKey)
             }
             throw error
         }
@@ -542,6 +543,7 @@ public final class AO3Client: Sendable {
         fallbackStrategy: AO3CacheFallbackStrategy,
         parser: @Sendable @escaping (String) throws -> [T]
     ) async throws -> AO3Loaded<[T]> {
+        let cacheKey = AO3Cache.resolveKey(id: cacheID, manualKey: manualKey)
         let taskKey = cacheID.map { "\($0.id)-\(manualKey)" } ?? manualKey
         var staleFallbackData: (data: [T], cachedAt: Date)? = nil
 
@@ -551,11 +553,11 @@ public final class AO3Client: Sendable {
                 let cachedAt = response.cachedAt ?? Date()
                 if response.state == .upToDate {
                     progressHandler?(1, 1)
-                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: false))
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: false), cacheID: cacheID, cacheKey: cacheKey)
                 }
                 if fallbackStrategy == .prioritiseCache {
                     progressHandler?(1, 1)
-                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: true))
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: true), cacheID: cacheID, cacheKey: cacheKey)
                 }
                 staleFallbackData = (data, cachedAt)
             }
@@ -566,14 +568,14 @@ public final class AO3Client: Sendable {
                 return try await self.fetchAll(for: validURL, maxPages: maxPages, progressHandler: progressHandler, parser: parser)
             }
             try? await cache.set(result, for: cacheID, manualKey: manualKey)
-            return AO3Loaded(value: result, source: .network)
+            return AO3Loaded(value: result, source: .network, cacheID: cacheID, cacheKey: cacheKey)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
                 throw error
             }
             if fallbackStrategy == .useCache, let stale = staleFallbackData, Self.isTransientError(error) {
                 progressHandler?(1, 1)
-                return AO3Loaded(value: stale.data, source: .cache(cachedAt: stale.cachedAt, isStale: true))
+                return AO3Loaded(value: stale.data, source: .cache(cachedAt: stale.cachedAt, isStale: true), cacheID: cacheID, cacheKey: cacheKey)
             }
             throw error
         }
@@ -708,6 +710,7 @@ public final class AO3Client: Sendable {
         fallbackStrategy: AO3CacheFallbackStrategy,
         parser: @Sendable @escaping (String) async throws -> T
     ) async throws -> AO3Loaded<T> {
+        let cacheKey = AO3Cache.resolveKey(id: cacheID, manualKey: manualKey)
         let taskKey: String
         switch (cacheID, manualKey) {
         case (let id?, let manual?) where !manual.isEmpty:
@@ -727,10 +730,10 @@ public final class AO3Client: Sendable {
             if let data = response.data {
                 let cachedAt = response.cachedAt ?? Date()
                 if response.state == .upToDate {
-                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: false))
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: false), cacheID: cacheID, cacheKey: cacheKey)
                 }
                 if fallbackStrategy == .prioritiseCache {
-                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: true))
+                    return AO3Loaded(value: data, source: .cache(cachedAt: cachedAt, isStale: true), cacheID: cacheID, cacheKey: cacheKey)
                 }
                 staleFallbackData = (data, cachedAt)
             }
@@ -742,13 +745,13 @@ public final class AO3Client: Sendable {
                 return try await parser(html)
             }
             try? await cache.set(result, for: cacheID, manualKey: manualKey)
-            return AO3Loaded(value: result, source: .network)
+            return AO3Loaded(value: result, source: .network, cacheID: cacheID, cacheKey: cacheKey)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
                 throw error
             }
             if fallbackStrategy == .useCache, let stale = staleFallbackData, Self.isTransientError(error) {
-                return AO3Loaded(value: stale.data, source: .cache(cachedAt: stale.cachedAt, isStale: true))
+                return AO3Loaded(value: stale.data, source: .cache(cachedAt: stale.cachedAt, isStale: true), cacheID: cacheID, cacheKey: cacheKey)
             }
             throw error
         }

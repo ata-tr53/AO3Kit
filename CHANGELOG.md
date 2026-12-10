@@ -5,6 +5,13 @@ All notable changes to `AO3Kit` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Reactive Cache Invalidation Notifications (`AO3CacheInvalidation` & `AO3Cache.invalidations()`):** Added `AO3CacheInvalidation` (`reason`, `keys`, `endpoints`, `affects(_:)`) and a cross-platform `AsyncStream<AO3CacheInvalidation>` subscription API (`cache.invalidations()`) on `AO3Cache` that emits whenever entries are invalidated, deleted, or cleared (including cascaded `relatedEndpoints` and paginated sub-keys), without firing on writes.
+- **Cache Identity on `AO3Loaded`:** Attached optional `cacheID: AO3CacheID?` and `cacheKey: String?` metadata to `AO3Loaded<Value>` (populated automatically by `AO3Client` and preserved across `map(_:)`) so consumers can match invalidation events directly against loaded results.
+- **SwiftUI Invalidation View Modifiers:** Added Apple-platform `#if canImport(SwiftUI)` `View` modifiers (`onAO3Invalidation(of:in:perform:)` accepting either an `AO3Loaded<Value>?` or an `AO3Endpoint`, with `AO3Cache` and `AO3Client` overloads) built on `.task(id:)`.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
