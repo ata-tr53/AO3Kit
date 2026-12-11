@@ -19,6 +19,10 @@ import OSLog
 public final class AO3Client: Sendable {
     public static let version = AO3KitVersion(0, 4, 0)
     
+    #if DEBUG
+    private static let didWarnDefaultUserAgent = Mutex<Bool>(false)
+    #endif
+    
     internal let session: URLSession
     internal let cookieStorage: HTTPCookieStorage?
     internal let mockID: String?
@@ -87,6 +91,38 @@ public final class AO3Client: Sendable {
         applyHost(newHost)
     }
     
+    @ObservationIgnored
+    private let pendingClearLock = Mutex<(id: UInt64, task: Task<Void, Never>?)>((0, nil))
+
+    internal func scheduleCacheClear(includeImages: Bool) {
+        let cache = self.cache
+        let imageStore = self.imageStore
+        pendingClearLock.withLock { state in
+            state.id &+= 1
+            let clearID = state.id
+            let previous = state.task
+            let task = Task { [weak self] in
+                await previous?.value
+                await cache.clearAll()
+                if includeImages {
+                    await imageStore.clearAll()
+                }
+                self?.pendingClearLock.withLock { current in
+                    if current.id == clearID {
+                        current.task = nil
+                    }
+                }
+            }
+            state.task = task
+        }
+    }
+
+    internal func waitForPendingCacheClear() async {
+        while let task = pendingClearLock.withLock({ $0.task }) {
+            await task.value
+        }
+    }
+
     private func applyHost(_ newValue: AO3Host) {
         let changed = withMutation(keyPath: \.host) {
             ao3HostLock.withLock { current -> Bool in
@@ -101,15 +137,14 @@ public final class AO3Client: Sendable {
             if !bypassAdultBlock {
                 deleteAdultBlockBypassCookie()
             }
-            Task {
-                await self.cache.clearAll()
-            }
+            scheduleCacheClear(includeImages: false)
         }
     }
     
     internal let cullRequestsOnOutage: Bool
     internal let maxAutomaticRetryAfter: TimeInterval
     internal let restrictImagesToAO3Hosts: Bool
+    internal let maxImageBytes: Int
     
     /// Creates a new `AO3Client`.
     /// - Parameters:
@@ -119,6 +154,7 @@ public final class AO3Client: Sendable {
     ///   - cullRequestsOnOutage: When `true` (default), fails fast with `AO3ClientError.systemOutage` if AO3 is experiencing a known outage.
     ///   - maxAutomaticRetryAfter: Maximum `Retry-After` duration (in seconds) that `AO3Client` will automatically sleep and retry before throwing `AO3ClientError.rateLimited(retryAfter:)` (or `.httpStatus(503)`). Defaults to `30` seconds.
     ///   - restrictImagesToAO3Hosts: When `true` (default), `client.images.data(for:)` rejects non-AO3 image hosts with `AO3ClientError.invalidURL`. Pass `false` to allow loading embedded third-party artwork.
+    ///   - maxImageBytes: Maximum allowed byte size for a single fetched image (defaults to `25 MB`). Larger responses fail with `AO3ClientError.invalidData`.
     public init(
         session: URLSession = AO3Session.default,
         userAgent: AO3UserAgent = .default,
@@ -135,7 +171,8 @@ public final class AO3Client: Sendable {
         ),
         cullRequestsOnOutage: Bool = true,
         maxAutomaticRetryAfter: TimeInterval = 30,
-        restrictImagesToAO3Hosts: Bool = true
+        restrictImagesToAO3Hosts: Bool = true,
+        maxImageBytes: Int = 25 * 1024 * 1024
     ) {
         let resolvedHost: AO3Host
         if host.canBeUsedAsHost {
@@ -149,6 +186,19 @@ public final class AO3Client: Sendable {
         self.cookieStorage = sessionConfig.httpCookieStorage
         self.mockID = sessionConfig.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String
         self.userAgent = userAgent.value
+        
+        #if DEBUG
+        if userAgent == .default && self.mockID == nil {
+            let shouldWarn = Self.didWarnDefaultUserAgent.withLock { warned -> Bool in
+                guard !warned else { return false }
+                warned = true
+                return true
+            }
+            if shouldWarn {
+                Logger.network.warning("AO3Client initialized with AO3UserAgent.default ('\(userAgent.value)'). Please pass a custom AO3UserAgent(appName:appVersion:contact:) so AO3 operators can identify and contact your app.")
+            }
+        }
+        #endif
         self.ao3HostLock = Mutex(resolvedHost)
         self.bypassAdultBlockLock = Mutex(bypassAdultBlock)
         self.cache = cache
@@ -156,6 +206,7 @@ public final class AO3Client: Sendable {
         self.cullRequestsOnOutage = cullRequestsOnOutage
         self.maxAutomaticRetryAfter = max(0, maxAutomaticRetryAfter)
         self.restrictImagesToAO3Hosts = restrictImagesToAO3Hosts
+        self.maxImageBytes = max(1, maxImageBytes)
         
         self.statusMonitor = AO3StatusMonitor(
             session: session,
@@ -228,7 +279,8 @@ public final class AO3Client: Sendable {
         ),
         cullRequestsOnOutage: Bool = true,
         maxAutomaticRetryAfter: TimeInterval = 30,
-        restrictImagesToAO3Hosts: Bool = true
+        restrictImagesToAO3Hosts: Bool = true,
+        maxImageBytes: Int = 25 * 1024 * 1024
     ) {
         self.init(
             session: session,
@@ -239,7 +291,8 @@ public final class AO3Client: Sendable {
             imageStore: imageStore,
             cullRequestsOnOutage: cullRequestsOnOutage,
             maxAutomaticRetryAfter: maxAutomaticRetryAfter,
-            restrictImagesToAO3Hosts: restrictImagesToAO3Hosts
+            restrictImagesToAO3Hosts: restrictImagesToAO3Hosts,
+            maxImageBytes: maxImageBytes
         )
     }
     
@@ -446,6 +499,7 @@ public final class AO3Client: Sendable {
         fallbackStrategy: AO3CacheFallbackStrategy,
         parser: @Sendable @escaping (String) throws -> [T]
     ) async throws -> AO3Loaded<AO3PaginatedResult<T>> {
+        await waitForPendingCacheClear()
         let cacheKey = AO3Cache.resolveKey(id: cacheID, manualKey: manualKey)
         let taskKey = cacheID.map { "\($0.id)-\(manualKey)" } ?? manualKey
         var staleFallbackData: (data: AO3PaginatedResult<T>, cachedAt: Date)? = nil
@@ -552,6 +606,7 @@ public final class AO3Client: Sendable {
         fallbackStrategy: AO3CacheFallbackStrategy,
         parser: @Sendable @escaping (String) throws -> [T]
     ) async throws -> AO3Loaded<[T]> {
+        await waitForPendingCacheClear()
         let cacheKey = AO3Cache.resolveKey(id: cacheID, manualKey: manualKey)
         let taskKey = cacheID.map { "\($0.id)-\(manualKey)" } ?? manualKey
         var staleFallbackData: (data: [T], cachedAt: Date)? = nil
@@ -674,6 +729,7 @@ public final class AO3Client: Sendable {
         manualKey: String? = nil,
         headers: [String: String]? = nil,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
+        sensitivity: AO3CacheSensitivity? = nil,
         parser: @Sendable @escaping (String) async throws -> T
     ) async throws -> AO3Loaded<T> {
         guard let validURL = url else { throw AO3ClientError.invalidURL }
@@ -686,6 +742,7 @@ public final class AO3Client: Sendable {
             manualKey: effectiveManualKey,
             headers: headers,
             fallbackStrategy: fallbackStrategy,
+            sensitivity: sensitivity,
             parser: parser
         )
     }
@@ -696,6 +753,7 @@ public final class AO3Client: Sendable {
         manualKey: String? = nil,
         headers: [String: String]? = nil,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
+        sensitivity: AO3CacheSensitivity? = nil,
         parser: @Sendable @escaping (String) async throws -> T
     ) async throws -> AO3Loaded<T> {
         guard let url = endpoint.url(host: self.host, bypassAdultBlock: self.bypassAdultBlock) else {
@@ -707,6 +765,7 @@ public final class AO3Client: Sendable {
             manualKey: manualKey,
             headers: headers,
             fallbackStrategy: fallbackStrategy,
+            sensitivity: sensitivity,
             parser: parser
         )
     }
@@ -717,8 +776,10 @@ public final class AO3Client: Sendable {
         manualKey: String?,
         headers: [String: String]?,
         fallbackStrategy: AO3CacheFallbackStrategy,
+        sensitivity: AO3CacheSensitivity?,
         parser: @Sendable @escaping (String) async throws -> T
     ) async throws -> AO3Loaded<T> {
+        await waitForPendingCacheClear()
         let cacheKey = AO3Cache.resolveKey(id: cacheID, manualKey: manualKey)
         let taskKey: String
         switch (cacheID, manualKey) {
@@ -753,7 +814,8 @@ public final class AO3Client: Sendable {
                 let html = try await self.performRequest(url: validURL, method: .get, headers: headers)
                 return try await parser(html)
             }
-            try? await cache.set(result, for: cacheID, manualKey: manualKey, sensitivity: cacheSensitivity(for: cacheID))
+            let effectiveSensitivity = sensitivity ?? cacheSensitivity(for: cacheID)
+            try? await cache.set(result, for: cacheID, manualKey: manualKey, sensitivity: effectiveSensitivity)
             return AO3Loaded(value: result, source: .network, cacheID: cacheID, cacheKey: cacheKey)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
@@ -767,7 +829,9 @@ public final class AO3Client: Sendable {
     }
 
     internal func cacheSensitivity(for cacheID: AO3CacheID?) -> AO3CacheSensitivity {
-        guard let endpoint = cacheID?.endpoint else { return .public }
+        guard let endpoint = cacheID?.endpoint else {
+            return isLoggedIn ? .sensitive : .public
+        }
         if endpoint.cacheSensitivity == .sensitive {
             return .sensitive
         }
@@ -836,6 +900,10 @@ public final class AO3Client: Sendable {
     }
     
     internal func executeNetworkCall(request: URLRequest, maxRetries: Int) async throws -> Data {
+        try await executeNetworkCallWithResponse(request: request, maxRetries: maxRetries).0
+    }
+
+    internal func executeNetworkCallWithResponse(request: URLRequest, maxRetries: Int) async throws -> (Data, HTTPURLResponse) {
         var outgoingRequest = request
         if let url = outgoingRequest.url {
             outgoingRequest.url = resolvingHost(for: url)
@@ -882,10 +950,13 @@ public final class AO3Client: Sendable {
                 if httpResponse.statusCode == 429 || httpResponse.statusCode == 503 {
                     let retrySeconds = Self.parseRetryAfter(from: httpResponse)
                     lastRetryAfter = retrySeconds
+                    let penaltySeconds = retrySeconds ?? 5
                     if let retrySeconds {
                         Logger.network.warning("HTTP \(httpResponse.statusCode). AO3 requested backoff of \(retrySeconds)s.")
-                        await AO3RateLimiter.shared.imposePenalty(seconds: retrySeconds)
+                    } else {
+                        Logger.network.warning("HTTP \(httpResponse.statusCode) without Retry-After header. Applying default \(penaltySeconds)s backoff.")
                     }
+                    await AO3RateLimiter.shared.imposePenalty(seconds: penaltySeconds)
                     throw Self.httpStatusError(httpResponse.statusCode, retryAfter: retrySeconds)
                 }
                 
@@ -893,7 +964,7 @@ public final class AO3Client: Sendable {
                     throw Self.httpStatusError(httpResponse.statusCode)
                 }
                 
-                return data
+                return (data, httpResponse)
                 
             } catch {
                 
@@ -947,7 +1018,7 @@ public final class AO3Client: Sendable {
         return false
     }
 
-    private static func parseRetryAfter(from response: HTTPURLResponse) -> TimeInterval? {
+    internal static func parseRetryAfter(from response: HTTPURLResponse) -> TimeInterval? {
         guard let raw = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty else {
             return nil
@@ -962,7 +1033,7 @@ public final class AO3Client: Sendable {
         return nil
     }
 
-    private static func httpStatusError(_ statusCode: Int, retryAfter: TimeInterval? = nil) -> AO3ClientError {
+    internal static func httpStatusError(_ statusCode: Int, retryAfter: TimeInterval? = nil) -> AO3ClientError {
         switch statusCode {
         case 403: return .forbidden
         case 404: return .notFound
@@ -1011,11 +1082,13 @@ public final class AO3Client: Sendable {
 
 
     internal func isAdultWarningPage(html: String) -> Bool {
-        return html.contains("This work could have adult content")
+        guard html.contains("This work could have adult content") else { return false }
+        return html.contains(#"class="caution notice""#) && !html.contains(#"id="workskin""#)
     }
     
     internal func isOnlyForRegisteredUsersPage(html: String) -> Bool {
-        return html.contains("This work is only available to registered users of the Archive.")
+        guard html.contains("This work is only available to registered users of the Archive.") else { return false }
+        return html.contains(#"id="loginform""#) && !html.contains(#"id="workskin""#)
     }
     
     internal enum HTTPMethod: String {

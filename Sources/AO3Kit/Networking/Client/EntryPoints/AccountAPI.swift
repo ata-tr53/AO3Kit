@@ -33,6 +33,15 @@ public struct AO3AccountAPI: Sendable {
         try await client.logoutFromServer()
     }
     
+    /// Verifies the active session cookies against AO3 (`GET /`), priming `cachedUsername` and `cachedCSRFToken`.
+    ///
+    /// Use this after adopting cookies from an external login (such as `WKWebView`) or after relaunching a session
+    /// created with `rememberMe: false`. Returns the authenticated username, or `nil` if not signed in.
+    @discardableResult
+    public func refreshSession() async throws -> String? {
+        try await client.refreshSession()
+    }
+    
     /// Fetches basic identity info (username, default pseud, avatar) for the currently authenticated user.
     public func userLink(fallbackStrategy: AO3CacheFallbackStrategy = .useCache) async throws -> AO3Loaded<AO3AuthorLink> {
         try await client.fetchCurrentUser(fallbackStrategy: fallbackStrategy)

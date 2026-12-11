@@ -41,19 +41,16 @@ public actor AO3StatusMonitor {
     ) {
         let sessionConfig = session.configuration
         let mockID = sessionConfig.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String
-        let isMockSession = mockID != nil || (sessionConfig.protocolClasses?.contains(where: { $0 == AO3MockURLProtocol.self }) ?? false)
         
         self.session = session
         self.userAgent = userAgent.value
         self.mockID = mockID
         self.requestTimeout = requestTimeout
         self.cache = AO3Cache(
-            diskDirectoryName: "AO3KitStatusCache",
             defaultTTL: 600,
-            storageStrategy: isMockSession ? .memoryOnly : .both,
+            storageStrategy: .memoryOnly,
             expirationStrategy: .keepUntilReplaced,
-            memoryCountLimit: 4,
-            diskByteLimit: 1024 * 1024
+            memoryCountLimit: 4
         )
     }
     

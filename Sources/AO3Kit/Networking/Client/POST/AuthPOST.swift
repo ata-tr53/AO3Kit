@@ -34,10 +34,11 @@ internal extension AO3Client {
             referer: loginURL
         )
         
-        if responseHTML.contains("Successfully logged in") || responseHTML.contains("Hi, \(username)!") {
+        let detectedUsername = self.cachedUsername ?? AO3Parser.extractCurrentUsernameFast(from: responseHTML)
+        if responseHTML.contains("Successfully logged in") || responseHTML.contains("Hi, \(username)!") || detectedUsername != nil {
             await self.cache.clearAll()
             await self.imageStore.clearAll()
-            self.cachedUsername = username
+            self.cachedUsername = detectedUsername ?? username
             return true
         } else {
             let lower = responseHTML.lowercased()

@@ -53,10 +53,16 @@ Then add `"AO3Kit"` to your target's dependencies:
 ```swift
 import AO3Kit
 
-let client = AO3Client()
+let client = AO3Client(
+    userAgent: AO3UserAgent(
+        appName: "MyReaderApp",
+        appVersion: "1.0",
+        contact: "https://example.com/contact"
+    )
+)
 ```
 
-For production apps, you can use `AO3Session.makeDefault(...)` or `AO3Session.makeEphemeral(...)` for custom timeouts and isolated cookie storage (or `AO3Session.makeMock { ... }` in tests), select an official AO3 mirror via `host:` / `@Observable` `client.host` (`AO3Host.usableHosts`), adjust `maxAutomaticRetryAfter` (defaults to `30` seconds before failing fast with `.rateLimited(retryAfter:)`), or pass `restrictImagesToAO3Hosts: false` to allow non-AO3 image hosts (defaults to `true`, restricting `client.images` to AO3 hosts). `bypassAdultBlock` is `@Observable` and defaults to `false` (clearing any stale `view_adult` cookie); pass `bypassAdultBlock: true` or enable it after the user consents to adult content.
+Always identify your app with a custom `AO3UserAgent` so AO3's volunteer operators can reach you if needed (in `DEBUG` builds, `AO3Client` logs a one-time warning when `AO3UserAgent.default` is used). For production apps, you can also use `AO3Session.makeDefault(...)` or `AO3Session.makeEphemeral(...)` for custom timeouts and isolated cookie storage (or `AO3Session.makeMock { ... }` in tests), select an official AO3 mirror via `host:` / `@Observable` `client.host` (`AO3Host.usableHosts`), adjust `maxAutomaticRetryAfter` (defaults to `30` seconds before failing fast with `.rateLimited(retryAfter:)`), or pass `restrictImagesToAO3Hosts: false` to allow non-AO3 image hosts (defaults to `true`, restricting `client.images` to AO3 hosts). `bypassAdultBlock` is `@Observable` and defaults to `false` (clearing any stale `view_adult` cookie); pass `bypassAdultBlock: true` or enable it after the user consents to adult content.
 
 ### Fetch a Work and Its Chapters
 
@@ -156,6 +162,14 @@ let status = try await client.status.currentStatus()
 * **Package Unit & Integration Tests (`AO3KitTests`):** Run locally via `swift test` and on macOS/Linux CI, covering URL recognition and dissection, cache key safety and schema versioning, task deduplication, rate-limiter backoff/fast-fail, and end-to-end `AO3Client` flows using `AO3Session.makeMock`.
 * **Continuous Parser Health Checks:** To keep the SwiftPM package lightweight without bundling static HTML snapshots, `AO3Kit`'s HTML parsers are continuously verified by a separate automated test harness. Whenever `AO3Kit` or AO3's open-source Rails codebase (`otwarchive`) updates relevant view/helper templates, the harness builds records using `otwarchive`'s own factories, renders real HTML pages, parses them with `AO3Kit`, and asserts every extracted field against ground-truth expectations—updating the **Parser Tests** badge above and opening an issue automatically on any mismatch.
 * **Live POST Action Verification:** Alongside the parser suite, the harness boots an isolated local `otwarchive` server with real Rails CSRF protection and strict strong-parameter checks enabled, then runs end-to-end `AO3Client` write flows (authentication, kudos, bookmarks, comments & moderation, subscriptions, favorite tags, history, blocks/mutes, preferences, profile & pseuds, skins, collections, inbox, works/chapters/series CRUD, and invitations)—updating the **POST Tests** badge above and filing a separate issue if any route, token, or parameter contract changes.
+
+## Responsible Use
+
+Archive of Our Own is a non-profit, volunteer-run archive maintained by the Organization for Transformative Works (OTW). When building with `AO3Kit`:
+
+* **Identify your app:** Pass a descriptive `AO3UserAgent(appName:appVersion:contact:)` on `AO3Client.init` rather than relying on the generic default.
+* **On-device personal use only:** Keep requests on the user's device—do not use `AO3Kit` for bulk scraping, data mining, or re-hosting AO3 works on a backend server.
+* **Respect rate limits:** Leave proactive rate limiting and `Retry-After` backoff intact, and use `AO3Cache` thoughtfully rather than polling AO3 repeatedly.
 
 ## Privacy & Network Transparency
 

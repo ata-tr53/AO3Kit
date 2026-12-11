@@ -26,14 +26,38 @@ internal extension AO3Client {
     }
 
     func downloadWork(from link: AO3DownloadLink) async throws -> AO3WorkDownload {
+        guard let scheme = link.url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              link.url.isAO3 else {
+            throw AO3ClientError.invalidURL
+        }
+
         let taskKey = "work_download_\(link.workID)_\(link.format.rawValue)"
 
-        let data: Data = try await taskTracker.track(key: taskKey) {
+        let (data, httpResponse): (Data, HTTPURLResponse) = try await taskTracker.track(key: taskKey) {
             var request = URLRequest(url: link.url)
             request.httpMethod = HTTPMethod.get.rawValue
             request.setValue(self.userAgent, forHTTPHeaderField: "User-Agent")
 
-            return try await self.executeNetworkCall(request: request, maxRetries: 3)
+            return try await self.executeNetworkCallWithResponse(request: request, maxRetries: 3)
+        }
+
+        let contentType = httpResponse.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+        let mimeType = httpResponse.mimeType?.lowercased() ?? ""
+        let isHTMLResponse = contentType.contains("text/html") || mimeType == "text/html"
+
+        if isHTMLResponse || link.format == .html {
+            if let html = String(data: data, encoding: .utf8) {
+                if isAdultWarningPage(html: html) {
+                    throw AO3ClientError.adultWarningBlocked
+                }
+                if isOnlyForRegisteredUsersPage(html: html) {
+                    throw AO3ClientError.requiresRegistration
+                }
+            }
+            if isHTMLResponse && link.format != .html {
+                throw AO3ClientError.invalidData
+            }
         }
 
         let safeTitle = link.title

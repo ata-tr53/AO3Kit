@@ -31,10 +31,25 @@ internal extension AO3Client {
     /// Destroys the current user session by deleting AO3 authentication cookies and clearing cached pages and images.
     func logout() {
         clearLocalSessionState()
-        Task {
-            await cache.clearAll()
-            await imageStore.clearAll()
+        scheduleCacheClear(includeImages: true)
+    }
+
+    /// Verifies the active session cookies against AO3 (`GET /`), priming `cachedUsername` and `cachedCSRFToken`.
+    ///
+    /// Useful after adopting cookies from an external login (such as `WKWebView`) or relaunching a session created
+    /// with `rememberMe: false`. Clears local session state and returns `nil` if the session is not authenticated.
+    @discardableResult
+    func refreshSession() async throws -> String? {
+        guard let homeURL = AO3Endpoint.home.url(host: self.host) else {
+            throw AO3ClientError.invalidURL
         }
+        let html = try await performRequest(url: homeURL, method: .get)
+        if let detected = AO3Parser.extractCurrentUsernameFast(from: html) {
+            self.cachedUsername = detected
+            return detected
+        }
+        clearLocalSessionState()
+        return nil
     }
 
     func clearLocalSessionState() {
@@ -61,7 +76,8 @@ internal extension AO3Client {
         return try await fetchCachedItem(
             endpoint: .home,
             manualKey: "current_user",
-            fallbackStrategy: fallbackStrategy
+            fallbackStrategy: fallbackStrategy,
+            sensitivity: .sensitive
         ) { html in
             try AO3Parser.parseCurrentUser(from: html)
         }

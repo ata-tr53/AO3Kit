@@ -87,8 +87,19 @@ extension AO3CacheEncryptionConfig {
         obfuscateFileNames: Bool = true,
         version: String? = "cryptoKit-v1"
     ) -> AO3CacheEncryptionConfig {
+        let encryptionKey = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: key,
+            info: Data("AO3Kit.CacheEncryption.AESGCM.v1".utf8),
+            outputByteCount: 32
+        )
+        let macKey = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: key,
+            info: Data("AO3Kit.CacheEncryption.FileNameHMAC.v1".utf8),
+            outputByteCount: 32
+        )
+
         let encrypt: @Sendable (Data) throws -> Data = { plaintext in
-            let sealed = try AES.GCM.seal(plaintext, using: key)
+            let sealed = try AES.GCM.seal(plaintext, using: encryptionKey)
             guard let combined = sealed.combined else {
                 throw AO3CacheEncryptionError.invalidCiphertext
             }
@@ -97,13 +108,13 @@ extension AO3CacheEncryptionConfig {
 
         let decrypt: @Sendable (Data) throws -> Data = { ciphertext in
             let box = try AES.GCM.SealedBox(combined: ciphertext)
-            return try AES.GCM.open(box, using: key)
+            return try AES.GCM.open(box, using: encryptionKey)
         }
 
         let obfuscate: (@Sendable (String) -> String)?
         if obfuscateFileNames {
             obfuscate = { cacheKey in
-                let mac = HMAC<SHA256>.authenticationCode(for: Data(cacheKey.utf8), using: key)
+                let mac = HMAC<SHA256>.authenticationCode(for: Data(cacheKey.utf8), using: macKey)
                 return AO3CacheEncryptionConfig.hexString(for: mac)
             }
         } else {

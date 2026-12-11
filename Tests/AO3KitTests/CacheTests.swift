@@ -340,9 +340,11 @@ struct CacheTests {
         let bobProfile = AO3CacheID(endpoint: .user(username: "Bob", route: .profile))
 
         #expect(client.cacheSensitivity(for: aliceProfile) == .public)
+        #expect(client.cacheSensitivity(for: nil) == .public)
         client.cachedUsername = "alice"
         #expect(client.cacheSensitivity(for: aliceProfile) == .sensitive)
         #expect(client.cacheSensitivity(for: bobProfile) == .public)
+        #expect(client.cacheSensitivity(for: nil) == .sensitive)
     }
 
     @Test("Disk cache policy .publicOnly keeps sensitive entries out of disk and purges prior disk copies on elevation")
@@ -857,5 +859,315 @@ struct CacheTests {
         client.account.logout()
         try await Task.sleep(nanoseconds: 50_000_000)
         #expect(await memImages.data(forKey: "user-icon") == nil)
+    }
+
+    @Test("refreshSession primes cachedUsername for externally authenticated sessions and clears it when signed out")
+    func refreshSessionPrimesAndClearsUsername() async throws {
+        final class ModeBox: @unchecked Sendable {
+            var loggedIn = true
+        }
+        let mode = ModeBox()
+
+        let session = AO3Session.makeMock { request in
+            let url = request.url!
+            let html: String
+            if mode.loggedIn {
+                html = """
+                <html><head><meta name="csrf-token" content="tok123"></head>
+                <body><nav id="greeting"><a href="/users/alice">Hi, alice!</a></nav></body></html>
+                """
+            } else {
+                html = """
+                <html><head><meta name="csrf-token" content="tok456"></head>
+                <body><div id="login">Log in</div></body></html>
+                """
+            }
+            let response = HTTPURLResponse(
+                url: url,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Type": "text/html; charset=utf-8"]
+            )!
+            return (Data(html.utf8), response)
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+
+        #expect(!client.account.isLoggedIn)
+        let primed = try await client.account.refreshSession()
+        #expect(primed == "alice")
+        #expect(client.account.cachedUsername == "alice")
+        #expect(client.account.isLoggedIn)
+
+        mode.loggedIn = false
+        // Also seed a stale user_credentials cookie to verify refreshSession() clears it.
+        if let staleCookie = HTTPCookie(properties: [
+            .domain: AO3Host.main.rawValue,
+            .path: "/",
+            .name: "user_credentials",
+            .value: "1"
+        ]) {
+            session.configuration.httpCookieStorage?.setCookie(staleCookie)
+        }
+        let cleared = try await client.account.refreshSession()
+        #expect(cleared == nil)
+        #expect(client.account.cachedUsername == nil)
+        #expect(!client.account.isLoggedIn)
+    }
+
+    private static func makeURL(host: String, path: String) -> URL {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = host
+        components.path = path
+        return components.url!
+    }
+
+    @Test("Image fetching disables cookies, enforces size cap, blocks non-AO3 final URLs, and reports 429")
+    func imageFetchHardening() async throws {
+        final class RequestCapture: @unchecked Sendable {
+            var lastShouldHandleCookies: Bool?
+            var responseMode: String = "ok"
+        }
+        let capture = RequestCapture()
+
+        let session = AO3Session.makeMock { request in
+            capture.lastShouldHandleCookies = request.httpShouldHandleCookies
+            let url = request.url!
+            switch capture.responseMode {
+            case "oversized":
+                let response = HTTPURLResponse(
+                    url: url,
+                    statusCode: 200,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "image/png"]
+                )!
+                return (Data(repeating: 0xAA, count: 64), response)
+            case "redirectedOffsite":
+                let offsiteURL = Self.makeURL(host: "evil.example", path: "/img.png")
+                let response = HTTPURLResponse(
+                    url: offsiteURL,
+                    statusCode: 200,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "image/png"]
+                )!
+                return (Data([0x89, 0x50]), response)
+            case "rateLimited":
+                let response = HTTPURLResponse(
+                    url: url,
+                    statusCode: 429,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Retry-After": "1"]
+                )!
+                return (Data(), response)
+            default:
+                let response = HTTPURLResponse(
+                    url: url,
+                    statusCode: 200,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "image/png"]
+                )!
+                return (Data([0x89, 0x50, 0x4E, 0x47]), response)
+            }
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            imageStore: AO3ImageStore(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false,
+            restrictImagesToAO3Hosts: true,
+            maxImageBytes: 32
+        )
+
+        let ao3ImageURL = Self.makeURL(host: AO3Host.main.rawValue, path: "/images/test-icon.png")
+        let okData = try await client.images.data(for: ao3ImageURL, fallbackStrategy: .throwError)
+        #expect(okData == Data([0x89, 0x50, 0x4E, 0x47]))
+        #expect(capture.lastShouldHandleCookies == false)
+
+        capture.responseMode = "oversized"
+        await #expect(throws: AO3ClientError.invalidData) {
+            _ = try await client.images.data(for: ao3ImageURL, fallbackStrategy: .throwError)
+        }
+
+        capture.responseMode = "redirectedOffsite"
+        await #expect(throws: AO3ClientError.invalidURL) {
+            _ = try await client.images.data(for: ao3ImageURL, fallbackStrategy: .throwError)
+        }
+
+        capture.responseMode = "rateLimited"
+        await #expect(throws: AO3ClientError.rateLimited(retryAfter: 1)) {
+            _ = try await client.images.data(for: ao3ImageURL, fallbackStrategy: .throwError)
+        }
+    }
+
+    @Test("Interstitial detection matches real AO3 warning/login pages without false-positiving on work text")
+    func interstitialDetectionAvoidsWorkBodyFalsePositives() {
+        let client = AO3Client(
+            session: AO3Session.makeEphemeral(),
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+
+        let realAdultInterstitial = """
+        <html><body><div id="main"><p class="caution notice">
+          This work could have adult content. If you continue, you have agreed that you are willing to see such content.
+        </p></div></body></html>
+        """
+        let workQuotingAdultText = """
+        <html><body><div id="workskin"><div class="userstuff">
+          <p>She remembered the banner: "This work could have adult content" and clicked proceed.</p>
+        </div></div></body></html>
+        """
+        #expect(client.isAdultWarningPage(html: realAdultInterstitial))
+        #expect(!client.isAdultWarningPage(html: workQuotingAdultText))
+
+        let realRestrictedLogin = """
+        <html><body><p>This work is only available to registered users of the Archive.</p>
+        <div id="loginform"><form action="/users/login"></form></div></body></html>
+        """
+        let workQuotingRestrictedText = """
+        <html><body><div id="workskin"><div class="userstuff">
+          <p>This work is only available to registered users of the Archive.</p>
+        </div></div></body></html>
+        """
+        #expect(client.isOnlyForRegisteredUsersPage(html: realRestrictedLogin))
+        #expect(!client.isOnlyForRegisteredUsersPage(html: workQuotingRestrictedText))
+    }
+
+    @Test("downloadWork rejects non-AO3 URLs and HTML interstitials returned for binary formats")
+    func downloadWorkValidatesHostAndContentType() async throws {
+        final class ModeBox: @unchecked Sendable {
+            var mode = "restrictedHTML"
+        }
+        let box = ModeBox()
+
+        let session = AO3Session.makeMock { request in
+            let url = request.url!
+            switch box.mode {
+            case "restrictedHTML":
+                let html = """
+                <html><body><p>This work is only available to registered users of the Archive.</p>
+                <div id="loginform"><form action="/users/login"></form></div></body></html>
+                """
+                let resp = HTTPURLResponse(
+                    url: url,
+                    statusCode: 200,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "text/html; charset=utf-8"]
+                )!
+                return (Data(html.utf8), resp)
+            case "genericHTML":
+                let resp = HTTPURLResponse(
+                    url: url,
+                    statusCode: 200,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "text/html; charset=utf-8"]
+                )!
+                return (Data("<html><body>Oops</body></html>".utf8), resp)
+            default:
+                let resp = HTTPURLResponse(
+                    url: url,
+                    statusCode: 200,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "application/epub+zip"]
+                )!
+                return (Data([0x50, 0x4B, 0x03, 0x04]), resp)
+            }
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+
+        let offsiteLink = AO3DownloadLink(
+            workID: 123,
+            title: "Offsite",
+            format: .epub,
+            url: Self.makeURL(host: "evil.example", path: "/downloads/123/Offsite.epub")
+        )
+        await #expect(throws: AO3ClientError.invalidURL) {
+            _ = try await client.downloadWork(from: offsiteLink)
+        }
+
+        let ao3Link = AO3DownloadLink(
+            workID: 123,
+            title: "Test Work",
+            format: .epub,
+            url: Self.makeURL(host: AO3Host.main.rawValue, path: "/downloads/123/Test_Work.epub")
+        )
+        await #expect(throws: AO3ClientError.requiresRegistration) {
+            _ = try await client.downloadWork(from: ao3Link)
+        }
+
+        box.mode = "genericHTML"
+        await #expect(throws: AO3ClientError.invalidData) {
+            _ = try await client.downloadWork(from: ao3Link)
+        }
+
+        box.mode = "epub"
+        let downloaded = try await client.downloadWork(from: ao3Link)
+        #expect(downloaded.data == Data([0x50, 0x4B, 0x03, 0x04]))
+        #expect(downloaded.suggestedFilename == "Test Work.epub")
+    }
+
+    @Test("Synchronizes pending cache clears on logout and host switch before immediate subsequent fetches")
+    func synchronizedCacheClearPreventsPostLogoutStaleRead() async throws {
+        let session = AO3Session.makeMock { request in
+            let resp = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Type": "image/png"]
+            )!
+            return (Data([0x09, 0x08]), resp)
+        }
+        let imageStore = AO3ImageStore(storageStrategy: .memoryOnly)
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            imageStore: imageStore,
+            cullRequestsOnOutage: false
+        )
+
+        let url = Self.makeURL(host: AO3Host.main.rawValue, path: "/images/sync-test.png")
+        await imageStore.store(Data([0x01, 0x02]), forKey: url.absoluteString)
+
+        // Immediately fetch after synchronous logout() with zero sleep — must wait for clear and hit network.
+        client.account.logout()
+        let fresh = try await client.images.data(for: url, fallbackStrategy: .useCache)
+        #expect(fresh == Data([0x09, 0x08]))
+    }
+
+    @Test("AO3Session.makeMock prunes deallocated mock sessions and supports explicit removeMockHandler")
+    func mockSessionHandlerCleanup() throws {
+        var ephemeralID: String?
+        do {
+            let temporary = AO3Session.makeMock { request in
+                (Data(), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+            ephemeralID = temporary.configuration.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String
+            let id = try #require(ephemeralID)
+            #expect(AO3MockURLProtocol.hasScopedHandler(for: id))
+        }
+
+        // Creating another mock session prunes the deallocated one automatically.
+        let active = AO3Session.makeMock { request in
+            (Data(), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let activeID = try #require(active.configuration.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String)
+        let expiredID = try #require(ephemeralID)
+        #expect(!AO3MockURLProtocol.hasScopedHandler(for: expiredID))
+        #expect(AO3MockURLProtocol.hasScopedHandler(for: activeID))
+
+        // Explicit removal unregisters immediately.
+        AO3Session.removeMockHandler(for: active)
+        #expect(!AO3MockURLProtocol.hasScopedHandler(for: activeID))
     }
 }

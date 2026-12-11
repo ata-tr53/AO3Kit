@@ -83,22 +83,64 @@ public enum AO3Session {
 
     /// Creates an isolated mock `URLSession` with its own request handler and in-memory cookie jar,
     /// safe for parallel test execution.
+    ///
+    /// Handlers for deallocated mock sessions are automatically pruned on subsequent `makeMock(handler:)`
+    /// calls; call ``removeMockHandler(for:)`` to unregister a session's handler immediately.
     public static func makeMock(handler: @escaping MockHandler) -> URLSession {
         let mockID = UUID().uuidString
-        AO3MockURLProtocol.scopedHandlers.withLock { $0[mockID] = handler }
 
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.protocolClasses = [AO3MockURLProtocol.self]
         config.httpAdditionalHeaders = [AO3MockURLProtocol.mockIDHeader: mockID]
-        return URLSession(configuration: config)
+        let session = URLSession(configuration: config)
+
+        AO3MockURLProtocol.registerScopedHandler(handler, for: mockID, session: session)
+        return session
+    }
+
+    /// Explicitly unregisters the mock handler associated with a session created by ``makeMock(handler:)``.
+    ///
+    /// Also prunes any entries belonging to previously deallocated mock sessions.
+    public static func removeMockHandler(for session: URLSession) {
+        let mockID = session.configuration.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String
+        AO3MockURLProtocol.unregisterScopedHandler(for: mockID)
     }
 }
 
 internal final class AO3MockURLProtocol: URLProtocol {
+    private struct ScopedEntry: @unchecked Sendable {
+        weak var session: AnyObject?
+        let handler: AO3Session.MockHandler
+    }
+
     static let mockIDHeader = "X-AO3Kit-Mock-ID"
     static let defaultHandler = Mutex<AO3Session.MockHandler?>(nil)
-    static let scopedHandlers = Mutex<[String: AO3Session.MockHandler]>([:])
+    private static let scopedHandlers = Mutex<[String: ScopedEntry]>([:])
+
+    static func registerScopedHandler(
+        _ handler: @escaping AO3Session.MockHandler,
+        for mockID: String,
+        session: URLSession
+    ) {
+        scopedHandlers.withLock { entries in
+            entries = entries.filter { $0.value.session != nil }
+            entries[mockID] = ScopedEntry(session: session, handler: handler)
+        }
+    }
+
+    static func unregisterScopedHandler(for mockID: String?) {
+        scopedHandlers.withLock { entries in
+            if let mockID {
+                entries.removeValue(forKey: mockID)
+            }
+            entries = entries.filter { $0.value.session != nil }
+        }
+    }
+
+    static func hasScopedHandler(for mockID: String) -> Bool {
+        scopedHandlers.withLock { $0[mockID] != nil }
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -106,7 +148,7 @@ internal final class AO3MockURLProtocol: URLProtocol {
     override func startLoading() {
         let handler: AO3Session.MockHandler?
         if let mockID = request.value(forHTTPHeaderField: Self.mockIDHeader) {
-            handler = Self.scopedHandlers.withLock { $0[mockID] }
+            handler = Self.scopedHandlers.withLock { $0[mockID]?.handler }
         } else {
             handler = Self.defaultHandler.withLock { $0 }
         }
