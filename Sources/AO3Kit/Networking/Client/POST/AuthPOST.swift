@@ -36,6 +36,7 @@ internal extension AO3Client {
         
         if responseHTML.contains("Successfully logged in") || responseHTML.contains("Hi, \(username)!") {
             await self.cache.clearAll()
+            await self.imageStore.clearAll()
             self.cachedUsername = username
             return true
         } else {
@@ -54,12 +55,14 @@ internal extension AO3Client {
         guard isLoggedIn else {
             clearLocalSessionState()
             await cache.clearAll()
+            await imageStore.clearAll()
             return
         }
         guard let logoutURL = AO3Endpoint.usersCollection(.logout).url(host: self.host),
               let homeURL = AO3Endpoint.home.url(host: self.host) else {
             clearLocalSessionState()
             await cache.clearAll()
+            await imageStore.clearAll()
             throw AO3ClientError.invalidURL
         }
 
@@ -75,9 +78,11 @@ internal extension AO3Client {
             }
             clearLocalSessionState()
             await cache.clearAll()
+            await imageStore.clearAll()
         } catch {
             clearLocalSessionState()
             await cache.clearAll()
+            await imageStore.clearAll()
             throw error
         }
     }

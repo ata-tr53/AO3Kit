@@ -5,6 +5,9 @@
 
 import Foundation
 import Testing
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 @testable import AO3Kit
 
 @Suite("Cache Key Safety & AO3Cache Behavior")
@@ -313,5 +316,546 @@ struct CacheTests {
         #expect(decoded.source == loaded.source)
         #expect(decoded.cacheKey == cacheKey)
         #expect(decoded.cacheID == nil)
+    }
+
+    // MARK: - Sensitivity & Disk Cache Policy
+
+    @Test("Classifies public vs sensitive endpoints and elevates logged-in user routes in AO3Client")
+    func endpointSensitivityAndDynamicElevation() {
+        #expect(AO3Endpoint.work(id: 1, route: .main).cacheSensitivity == .public)
+        #expect(AO3Endpoint.user(username: "alice", route: .profile).cacheSensitivity == .public)
+        #expect(AO3Endpoint.user(username: "alice", route: .inbox).cacheSensitivity == .sensitive)
+        #expect(AO3Endpoint.user(username: "alice", route: .history()).cacheSensitivity == .sensitive)
+        #expect(AO3Endpoint.user(username: "alice", route: .preferences()).cacheSensitivity == .sensitive)
+        #expect(AO3Endpoint.user(username: "alice", route: .muted).cacheSensitivity == .sensitive)
+        #expect(AO3Endpoint.user(username: "alice", route: .blocked).cacheSensitivity == .sensitive)
+        #expect(AO3Endpoint.work(id: 1, route: .edit).cacheSensitivity == .sensitive)
+
+        let client = AO3Client(
+            session: AO3Session.makeEphemeral(),
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+        let aliceProfile = AO3CacheID(endpoint: .user(username: "Alice", route: .profile))
+        let bobProfile = AO3CacheID(endpoint: .user(username: "Bob", route: .profile))
+
+        #expect(client.cacheSensitivity(for: aliceProfile) == .public)
+        client.cachedUsername = "alice"
+        #expect(client.cacheSensitivity(for: aliceProfile) == .sensitive)
+        #expect(client.cacheSensitivity(for: bobProfile) == .public)
+    }
+
+    @Test("Disk cache policy .publicOnly keeps sensitive entries out of disk and purges prior disk copies on elevation")
+    func diskCachePolicyPublicOnlyVsAll() async throws {
+        let tempBase = FileManager.default.temporaryDirectory
+        let dirName = "AO3KitTests-Policy-\(UUID().uuidString)"
+        let cacheDir = tempBase.appendingPathComponent(dirName)
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+
+        let publicWork = AO3Endpoint.work(id: 901, route: .main)
+        let privateInbox = AO3Endpoint.user(username: "alice", route: .inbox)
+        let aliceProfile = AO3Endpoint.user(username: "alice", route: .profile)
+
+        let publicOnlyCache = AO3Cache(
+            diskDirectoryName: dirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .both(.publicOnly)
+        )
+
+        // 1. Public entry writes to both memory and disk; sensitive entry stays in memory only.
+        try await publicOnlyCache.set(SamplePayload(id: 1, title: "Work"), for: publicWork)
+        try await publicOnlyCache.set(SamplePayload(id: 2, title: "Inbox"), for: privateInbox)
+
+        let workFile = cacheDir.appendingPathComponent(AO3CacheID(endpoint: publicWork).id.ao3DiskFileName)
+        let inboxFile = cacheDir.appendingPathComponent(AO3CacheID(endpoint: privateInbox).id.ao3DiskFileName)
+        #expect(FileManager.default.fileExists(atPath: workFile.path))
+        #expect(!FileManager.default.fileExists(atPath: inboxFile.path))
+
+        // Inbox is still served from memory, and its key must not leak into AO3Cache_Index.json.
+        let memInbox: AO3CacheResponse<SamplePayload> = try await publicOnlyCache.get(for: privateInbox)
+        #expect(memInbox.state == .upToDate)
+        let indexURL = cacheDir.appendingPathComponent("AO3Cache_Index.json")
+        let indexData = try Data(contentsOf: indexURL)
+        let indexedKeys = try JSONDecoder().decode(Set<String>.self, from: indexData)
+        #expect(indexedKeys.contains(AO3CacheID(endpoint: publicWork).id))
+        #expect(!indexedKeys.contains(AO3CacheID(endpoint: privateInbox).id))
+
+        // 2. Previously cached public disk file is removed if later elevated to .sensitive.
+        try await publicOnlyCache.set(SamplePayload(id: 3, title: "Public Profile"), for: aliceProfile)
+        let profileFile = cacheDir.appendingPathComponent(AO3CacheID(endpoint: aliceProfile).id.ao3DiskFileName)
+        #expect(FileManager.default.fileExists(atPath: profileFile.path))
+
+        try await publicOnlyCache.set(SamplePayload(id: 3, title: "Own Profile"), for: aliceProfile, sensitivity: .sensitive)
+        #expect(!FileManager.default.fileExists(atPath: profileFile.path))
+        let memProfile: AO3CacheResponse<SamplePayload> = try await publicOnlyCache.get(for: aliceProfile)
+        #expect(memProfile.data?.title == "Own Profile")
+
+        // 3. .diskOnly(.publicOnly) skips sensitive entries cleanly.
+        let diskOnlyPublic = AO3Cache(
+            diskDirectoryName: dirName + "-diskOnly",
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.publicOnly)
+        )
+        defer { try? FileManager.default.removeItem(at: tempBase.appendingPathComponent(dirName + "-diskOnly")) }
+        try await diskOnlyPublic.set(SamplePayload(id: 4, title: "Secret"), for: privateInbox)
+        let skipped: AO3CacheResponse<SamplePayload> = try await diskOnlyPublic.get(for: privateInbox)
+        #expect(skipped.state == .notFound)
+
+        // 4. .both(.all) persists sensitive entries to disk when explicitly opted in.
+        let allDirName = dirName + "-all"
+        let allCache = AO3Cache(
+            diskDirectoryName: allDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .both(.all)
+        )
+        defer { try? FileManager.default.removeItem(at: tempBase.appendingPathComponent(allDirName)) }
+        try await allCache.set(SamplePayload(id: 5, title: "Persisted Inbox"), for: privateInbox)
+        let allInboxFile = tempBase
+            .appendingPathComponent(allDirName)
+            .appendingPathComponent(AO3CacheID(endpoint: privateInbox).id.ao3DiskFileName)
+        #expect(FileManager.default.fileExists(atPath: allInboxFile.path))
+    }
+
+    // MARK: - Filesystem Hardening
+
+    @Test("Applies owner-only POSIX permissions (0700/0600) and backup exclusion to AO3Cache and AO3ImageStore")
+    func diskHardeningPermissionsAndBackupExclusion() async throws {
+        let fm = FileManager.default
+        let tempBase = fm.temporaryDirectory
+
+        // 1. AO3Cache
+        let cacheDirName = "AO3KitTests-HardenedCache-\(UUID().uuidString)"
+        let cacheDir = tempBase.appendingPathComponent(cacheDirName)
+        defer { try? fm.removeItem(at: cacheDir) }
+
+        let cache = AO3Cache(
+            diskDirectoryName: cacheDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .both(.publicOnly),
+            fileProtection: .complete
+        )
+        #expect(await cache.fileProtection == .complete)
+
+        let workEndpoint = AO3Endpoint.work(id: 950, route: .main)
+        try await cache.set(SamplePayload(id: 950, title: "Hardened"), for: workEndpoint)
+
+        let dirPerms = try fm.attributesOfItem(atPath: cacheDir.path)[.posixPermissions] as? Int
+        #expect(dirPerms == 0o700)
+
+        let workFile = cacheDir.appendingPathComponent(AO3CacheID(endpoint: workEndpoint).id.ao3DiskFileName)
+        let indexFile = cacheDir.appendingPathComponent("AO3Cache_Index.json")
+        let workPerms = try fm.attributesOfItem(atPath: workFile.path)[.posixPermissions] as? Int
+        let indexPerms = try fm.attributesOfItem(atPath: indexFile.path)[.posixPermissions] as? Int
+        #expect(workPerms == 0o600)
+        #expect(indexPerms == 0o600)
+
+        // Re-hardens directory after clearAll()
+        await cache.clearAll()
+        let postClearPerms = try fm.attributesOfItem(atPath: cacheDir.path)[.posixPermissions] as? Int
+        #expect(postClearPerms == 0o700)
+
+        // 2. AO3ImageStore
+        let imageDirName = "AO3KitTests-HardenedImages-\(UUID().uuidString)"
+        let imageDir = tempBase.appendingPathComponent(imageDirName)
+        defer { try? fm.removeItem(at: imageDir) }
+
+        let imageStore = AO3ImageStore(
+            diskDirectoryName: imageDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .both,
+            fileProtection: .complete
+        )
+        #expect(await imageStore.fileProtection == .complete)
+
+        let imageKey = "icon-test"
+        await imageStore.store(Data([0x89, 0x50, 0x4E, 0x47]), forKey: imageKey)
+
+        let imgDirPerms = try fm.attributesOfItem(atPath: imageDir.path)[.posixPermissions] as? Int
+        let imgFile = imageDir.appendingPathComponent(imageKey.ao3DiskFileName)
+        let imgFilePerms = try fm.attributesOfItem(atPath: imgFile.path)[.posixPermissions] as? Int
+        #expect(imgDirPerms == 0o700)
+        #expect(imgFilePerms == 0o600)
+    }
+
+    // MARK: - Disk Cache Encryption
+
+    @Test("Supports custom payload encryption with optional filename obfuscation on AO3Cache")
+    func customEncryptionClosuresAndFilenameObfuscation() async throws {
+        let fm = FileManager.default
+        let tempBase = fm.temporaryDirectory
+        let dirName = "AO3KitTests-CustomEnc-\(UUID().uuidString)"
+        let cacheDir = tempBase.appendingPathComponent(dirName)
+        defer { try? fm.removeItem(at: cacheDir) }
+
+        let xorConfig = AO3CacheEncryptionConfig(
+            encryptData: { Data($0.map { $0 ^ 0x5A }) },
+            decryptData: { Data($0.map { $0 ^ 0x5A }) },
+            obfuscateFileName: { "obf-\(String($0.reversed()))" }
+        )
+
+        let endpoint = AO3Endpoint.work(id: 960, route: .main)
+        let payload = SamplePayload(id: 960, title: "SuperSecretTitle")
+
+        let writer = AO3Cache(
+            diskDirectoryName: dirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: xorConfig
+        )
+        try await writer.set(payload, for: endpoint)
+
+        // Plain filename must not exist; obfuscated filename must exist.
+        let plainKey = AO3CacheID(endpoint: endpoint).id
+        let plainURL = cacheDir.appendingPathComponent(plainKey.ao3DiskFileName)
+        let obfURL = cacheDir.appendingPathComponent("obf-\(String(plainKey.reversed()))".ao3DiskFileName)
+        #expect(!fm.fileExists(atPath: plainURL.path))
+        #expect(fm.fileExists(atPath: obfURL.path))
+
+        // On-disk payload and index must not contain plaintext strings.
+        let rawEntry = try Data(contentsOf: obfURL)
+        #expect(rawEntry.range(of: Data("SuperSecretTitle".utf8)) == nil)
+        let rawIndex = try Data(contentsOf: cacheDir.appendingPathComponent("AO3Cache_Index.json"))
+        #expect((try? JSONDecoder().decode(Set<String>.self, from: rawIndex)) == nil)
+
+        // Fresh instance with the same config reloads index and decrypts payload.
+        let reader = AO3Cache(
+            diskDirectoryName: dirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: xorConfig
+        )
+        let loaded: AO3CacheResponse<SamplePayload> = try await reader.get(for: endpoint)
+        #expect(loaded.state == .upToDate)
+        #expect(loaded.data == payload)
+
+        // Invalidation preserves encryption flag and marks entry expired.
+        await reader.invalidate(for: endpoint)
+        let expired: AO3CacheResponse<SamplePayload> = try await reader.get(for: endpoint)
+        #expect(expired.state == .expired)
+        #expect(expired.data == payload)
+    }
+
+    #if canImport(CryptoKit)
+    @Test("CryptoKit AES-GCM + HMAC preset encrypts AO3Cache and AO3ImageStore and evicts mismatched entries cleanly")
+    func cryptoKitEncryptionAndMismatchEviction() async throws {
+        let fm = FileManager.default
+        let tempBase = fm.temporaryDirectory
+        let keyA = SymmetricKey(size: .bits256)
+        let keyB = SymmetricKey(size: .bits256)
+
+        // 1. AO3Cache with CryptoKit + HMAC filename obfuscation
+        let cacheDirName = "AO3KitTests-CryptoCache-\(UUID().uuidString)"
+        let cacheDir = tempBase.appendingPathComponent(cacheDirName)
+        defer { try? fm.removeItem(at: cacheDir) }
+
+        let inboxEndpoint = AO3Endpoint.user(username: "alice", route: .inbox)
+        let secretPayload = SamplePayload(id: 970, title: "PrivateInboxMessage")
+
+        let writer = AO3Cache(
+            diskDirectoryName: cacheDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: .cryptoKit(key: keyA, obfuscateFileNames: true)
+        )
+        try await writer.set(secretPayload, for: inboxEndpoint)
+
+        let files = try fm.contentsOfDirectory(atPath: cacheDir.path)
+            .filter { $0 != "AO3Cache_Index.json" }
+        #expect(files.count == 1)
+        let entryFileName = try #require(files.first)
+        #expect(entryFileName.count == 64)
+        #expect(!entryFileName.contains("alice"))
+
+        let rawEntry = try Data(contentsOf: cacheDir.appendingPathComponent(entryFileName))
+        #expect(rawEntry.range(of: Data("PrivateInboxMessage".utf8)) == nil)
+
+        let reader = AO3Cache(
+            diskDirectoryName: cacheDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: .cryptoKit(key: keyA, obfuscateFileNames: true)
+        )
+        let loaded: AO3CacheResponse<SamplePayload> = try await reader.get(for: inboxEndpoint)
+        #expect(loaded.state == .upToDate)
+        #expect(loaded.data == secretPayload)
+
+        // 2. Mode mismatch (.cryptoKit without filename obfuscation -> .none, and wrong key) evicts cleanly
+        let mismatchDirName = "AO3KitTests-CryptoMismatch-\(UUID().uuidString)"
+        let mismatchDir = tempBase.appendingPathComponent(mismatchDirName)
+        defer { try? fm.removeItem(at: mismatchDir) }
+
+        let workEndpoint = AO3Endpoint.work(id: 971, route: .main)
+        let plainFile = mismatchDir.appendingPathComponent(AO3CacheID(endpoint: workEndpoint).id.ao3DiskFileName)
+
+        let encWriter = AO3Cache(
+            diskDirectoryName: mismatchDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: .cryptoKit(key: keyA, obfuscateFileNames: false)
+        )
+        try await encWriter.set(SamplePayload(id: 971, title: "EncryptedWork"), for: workEndpoint)
+        #expect(fm.fileExists(atPath: plainFile.path))
+
+        // Reading with wrong key evicts as .notFound.
+        let wrongKeyReader = AO3Cache(
+            diskDirectoryName: mismatchDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: .cryptoKit(key: keyB, obfuscateFileNames: false)
+        )
+        let wrongKeyResult: AO3CacheResponse<SamplePayload> = try await wrongKeyReader.get(for: workEndpoint)
+        #expect(wrongKeyResult.state == .notFound)
+        #expect(!fm.fileExists(atPath: plainFile.path))
+
+        // Re-write encrypted, then read with .none -> evicts as .notFound.
+        try await encWriter.set(SamplePayload(id: 971, title: "EncryptedWork"), for: workEndpoint)
+        let plainReader = AO3Cache(
+            diskDirectoryName: mismatchDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: .none
+        )
+        let mismatchResult: AO3CacheResponse<SamplePayload> = try await plainReader.get(for: workEndpoint)
+        #expect(mismatchResult.state == .notFound)
+        #expect(!fm.fileExists(atPath: plainFile.path))
+
+        // 3. AO3ImageStore with CryptoKit encryption
+        let imgDirName = "AO3KitTests-CryptoImages-\(UUID().uuidString)"
+        let imgDir = tempBase.appendingPathComponent(imgDirName)
+        defer { try? fm.removeItem(at: imgDir) }
+
+        let sampleBytes = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x42, 0x43])
+        let imgWriter = AO3ImageStore(
+            diskDirectoryName: imgDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly,
+            encryption: .cryptoKit(key: keyA, obfuscateFileNames: true)
+        )
+        await imgWriter.store(sampleBytes, forKey: "user-avatar-alice")
+
+        let imgFiles = try fm.contentsOfDirectory(atPath: imgDir.path)
+            .filter { $0 != "AO3ImageStore_Meta.json" }
+        #expect(imgFiles.count == 1)
+        let imgFileName = try #require(imgFiles.first)
+        #expect(imgFileName.count == 64)
+        let rawImg = try Data(contentsOf: imgDir.appendingPathComponent(imgFileName))
+        #expect(rawImg != sampleBytes)
+
+        let imgReader = AO3ImageStore(
+            diskDirectoryName: imgDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly,
+            encryption: .cryptoKit(key: keyA, obfuscateFileNames: true)
+        )
+        #expect(await imgReader.data(forKey: "user-avatar-alice") == sampleBytes)
+
+        // Wrong key on same filename evicts and returns nil.
+        let imgPlainNameDir = "AO3KitTests-CryptoImagesMismatch-\(UUID().uuidString)"
+        let imgPlainDir = tempBase.appendingPathComponent(imgPlainNameDir)
+        defer { try? fm.removeItem(at: imgPlainDir) }
+
+        let imgEncWriter = AO3ImageStore(
+            diskDirectoryName: imgPlainNameDir,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly,
+            encryption: .cryptoKit(key: keyA, obfuscateFileNames: false)
+        )
+        await imgEncWriter.store(sampleBytes, forKey: "avatar")
+        let imgWrongReader = AO3ImageStore(
+            diskDirectoryName: imgPlainNameDir,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly,
+            encryption: .cryptoKit(key: keyB, obfuscateFileNames: false)
+        )
+        #expect(await imgWrongReader.data(forKey: "avatar") == nil)
+        #expect(!fm.fileExists(atPath: imgPlainDir.appendingPathComponent("avatar".ao3DiskFileName).path))
+    }
+    #endif
+
+    @Test("Evicts version-mismatched encrypted entries on read and sweeps orphaned files in purgeExpired")
+    func encryptionVersionMismatchAndPurgeSweep() async throws {
+        let fm = FileManager.default
+        let tempBase = fm.temporaryDirectory
+
+        #expect(AO3CacheEncryptionConfig.none.version == nil)
+        #if canImport(CryptoKit)
+        #expect(AO3CacheEncryptionConfig.cryptoKit(key: SymmetricKey(size: .bits256)).version == "cryptoKit-v1")
+        #endif
+
+        let dirName = "AO3KitTests-EncVersion-\(UUID().uuidString)"
+        let cacheDir = tempBase.appendingPathComponent(dirName)
+        defer { try? fm.removeItem(at: cacheDir) }
+
+        let endpoint1 = AO3Endpoint.work(id: 980, route: .main)
+        let endpoint2 = AO3Endpoint.work(id: 981, route: .main)
+
+        // Write with custom XOR cipher v1 (no auth tag — would decode garbage if not evicted by version).
+        let v1Config = AO3CacheEncryptionConfig(
+            encryptData: { Data($0.map { $0 ^ 0x11 }) },
+            decryptData: { Data($0.map { $0 ^ 0x11 }) },
+            obfuscateFileName: nil,
+            version: "xor-v1"
+        )
+        let v1Cache = AO3Cache(
+            diskDirectoryName: dirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: v1Config
+        )
+        try await v1Cache.set(SamplePayload(id: 980, title: "V1-One"), for: endpoint1)
+        try await v1Cache.set(SamplePayload(id: 981, title: "V1-Two"), for: endpoint2)
+
+        let file1 = cacheDir.appendingPathComponent(AO3CacheID(endpoint: endpoint1).id.ao3DiskFileName)
+        let file2 = cacheDir.appendingPathComponent(AO3CacheID(endpoint: endpoint2).id.ao3DiskFileName)
+        #expect(fm.fileExists(atPath: file1.path))
+        #expect(fm.fileExists(atPath: file2.path))
+
+        // 1. Same-filename read on v2 evicts endpoint1 cleanly as .notFound without decoding garbage.
+        let v2PlainNameConfig = AO3CacheEncryptionConfig(
+            encryptData: { Data($0.map { $0 ^ 0x22 }) },
+            decryptData: { Data($0.map { $0 ^ 0x22 }) },
+            obfuscateFileName: nil,
+            version: "xor-v2"
+        )
+        let v2PlainReader = AO3Cache(
+            diskDirectoryName: dirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: v2PlainNameConfig
+        )
+        let miss: AO3CacheResponse<SamplePayload> = try await v2PlainReader.get(for: endpoint1)
+        #expect(miss.state == .notFound)
+        #expect(!fm.fileExists(atPath: file1.path))
+
+        // 2. Even with obfuscated filenames (so endpoint2 is now an orphaned old file), purgeExpired() sweeps it.
+        let v2ObfConfig = AO3CacheEncryptionConfig(
+            encryptData: { Data($0.map { $0 ^ 0x22 }) },
+            decryptData: { Data($0.map { $0 ^ 0x22 }) },
+            obfuscateFileName: { "v2-\($0)" },
+            version: "xor-v2"
+        )
+        let v2ObfCache = AO3Cache(
+            diskDirectoryName: dirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly(.all),
+            encryption: v2ObfConfig
+        )
+        try await v2ObfCache.set(SamplePayload(id: 982, title: "FreshV2"), for: AO3Endpoint.work(id: 982, route: .main))
+        await v2ObfCache.purgeExpired()
+
+        #expect(!fm.fileExists(atPath: file2.path))
+        let freshV2: AO3CacheResponse<SamplePayload> = try await v2ObfCache.get(for: AO3Endpoint.work(id: 982, route: .main))
+        #expect(freshV2.state == .upToDate)
+        #expect(freshV2.data?.title == "FreshV2")
+    }
+
+    @Test("clearSensitive removes sensitive entries from memory and disk while preserving public entries")
+    func clearSensitivePreservesPublicEntries() async throws {
+        let fm = FileManager.default
+        let tempBase = fm.temporaryDirectory
+        let dirName = "AO3KitTests-ClearSensitive-\(UUID().uuidString)"
+        let cacheDir = tempBase.appendingPathComponent(dirName)
+        defer { try? fm.removeItem(at: cacheDir) }
+
+        let publicWork = AO3Endpoint.work(id: 990, route: .main)
+        let privateInbox = AO3Endpoint.user(username: "alice", route: .inbox)
+        let elevatedProfile = AO3Endpoint.user(username: "alice", route: .profile)
+
+        let writer = AO3Cache(
+            diskDirectoryName: dirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .both(.all)
+        )
+        try await writer.set(SamplePayload(id: 1, title: "PublicWork"), for: publicWork)
+        try await writer.set(SamplePayload(id: 2, title: "PrivateInbox"), for: privateInbox)
+        try await writer.set(SamplePayload(id: 3, title: "OwnProfile"), for: elevatedProfile, sensitivity: .sensitive)
+
+        // Fresh instance simulates a cold launch before any in-memory sensitiveKeys are populated.
+        let reloaded = AO3Cache(
+            diskDirectoryName: dirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .both(.all)
+        )
+        let stream = await reloaded.invalidations()
+        var iterator = stream.makeAsyncIterator()
+
+        await reloaded.clearSensitive()
+
+        let event = try #require(await iterator.next())
+        #expect(event.reason == .deleted)
+        #expect(event.affects(privateInbox))
+        #expect(event.affects(elevatedProfile))
+        #expect(!event.affects(publicWork))
+
+        let workResp: AO3CacheResponse<SamplePayload> = try await reloaded.get(for: publicWork)
+        let inboxResp: AO3CacheResponse<SamplePayload> = try await reloaded.get(for: privateInbox)
+        let profileResp: AO3CacheResponse<SamplePayload> = try await reloaded.get(for: elevatedProfile)
+        #expect(workResp.state == .upToDate)
+        #expect(inboxResp.state == .notFound)
+        #expect(profileResp.state == .notFound)
+    }
+
+    @Test("AO3ImageStore sweeps obsolete image files when encryption version changes and clears on logout/host switch")
+    func imageStoreVersionSweepAndSessionHostBoundaryCleanup() async throws {
+        let fm = FileManager.default
+        let tempBase = fm.temporaryDirectory
+        let imgDirName = "AO3KitTests-ImgVersion-\(UUID().uuidString)"
+        let imgDir = tempBase.appendingPathComponent(imgDirName)
+        defer { try? fm.removeItem(at: imgDir) }
+
+        let sample = Data([0x89, 0x50, 0x4E, 0x47, 0x01, 0x02])
+        let v1Config = AO3CacheEncryptionConfig(
+            encryptData: { Data($0.map { $0 ^ 0x33 }) },
+            decryptData: { Data($0.map { $0 ^ 0x33 }) },
+            obfuscateFileName: { "v1-\($0)" },
+            version: "img-xor-v1"
+        )
+        let v1Store = AO3ImageStore(
+            diskDirectoryName: imgDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly,
+            encryption: v1Config
+        )
+        await v1Store.store(sample, forKey: "avatar-1")
+        let v1File = imgDir.appendingPathComponent("v1-avatar-1".ao3DiskFileName)
+        #expect(fm.fileExists(atPath: v1File.path))
+
+        // Opening with v2 sweeps the v1 image directory immediately, including obfuscated files.
+        let v2Config = AO3CacheEncryptionConfig(
+            encryptData: { Data($0.map { $0 ^ 0x44 }) },
+            decryptData: { Data($0.map { $0 ^ 0x44 }) },
+            obfuscateFileName: { "v2-\($0)" },
+            version: "img-xor-v2"
+        )
+        let v2Store = AO3ImageStore(
+            diskDirectoryName: imgDirName,
+            baseDirectoryURL: tempBase,
+            storageStrategy: .diskOnly,
+            encryption: v2Config
+        )
+        #expect(!fm.fileExists(atPath: v1File.path))
+        #expect(await v2Store.data(forKey: "avatar-1") == nil)
+
+        // Session/host boundary cleanup on AO3Client
+        let memCache = AO3Cache(storageStrategy: .memoryOnly)
+        let memImages = AO3ImageStore(storageStrategy: .memoryOnly)
+        let client = AO3Client(
+            session: AO3Session.makeEphemeral(),
+            cache: memCache,
+            imageStore: memImages,
+            cullRequestsOnOutage: false
+        )
+
+        let workEndpoint = AO3Endpoint.work(id: 995, route: .main)
+        try await memCache.set(SamplePayload(id: 995, title: "BeforeHostSwitch"), for: workEndpoint)
+        try client.setHost(.com)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let afterHostSwitch: AO3CacheResponse<SamplePayload> = try await memCache.get(for: workEndpoint)
+        #expect(afterHostSwitch.state == .notFound)
+
+        await memImages.store(sample, forKey: "user-icon")
+        client.account.logout()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(await memImages.data(forKey: "user-icon") == nil)
     }
 }

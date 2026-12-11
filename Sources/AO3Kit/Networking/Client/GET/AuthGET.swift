@@ -28,11 +28,12 @@ internal extension AO3Client {
         return cookies.contains { $0.name == "user_credentials" }
     }
     
-    /// Destroys the current user session by deleting AO3 authentication cookies and clearing cached pages.
+    /// Destroys the current user session by deleting AO3 authentication cookies and clearing cached pages and images.
     func logout() {
         clearLocalSessionState()
         Task {
             await cache.clearAll()
+            await imageStore.clearAll()
         }
     }
 

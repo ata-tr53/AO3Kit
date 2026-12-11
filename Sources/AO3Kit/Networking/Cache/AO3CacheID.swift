@@ -14,6 +14,10 @@ public struct AO3CacheID: Identifiable, Sendable, Hashable, Equatable, CustomStr
         self.endpoint = endpoint
     }
     
+    public var sensitivity: AO3CacheSensitivity {
+        endpoint.cacheSensitivity
+    }
+    
     public func relatedEndpoints(minimumRelation: AO3CacheRelation = .immediate) -> [AO3CacheID] {
         return self.endpoint.relatedEndpoints
             .filter { $0.relation <= minimumRelation }

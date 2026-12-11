@@ -14,6 +14,7 @@ public protocol AO3EndpointRoute: Equatable, Sendable, Codable, Hashable, AO3Cac
 public protocol AO3Cachable {
     var cacheKey: String { get }
     var relatedEndpoints: [(relation: AO3CacheRelation, endpoint: AO3Endpoint)] { get }
+    var cacheSensitivity: AO3CacheSensitivity { get }
 }
 
 // MARK: - Cache Relation
@@ -49,6 +50,11 @@ public extension AO3EndpointRoute {
     var relatedEndpoints: [(relation: AO3CacheRelation, endpoint: AO3Endpoint)] {
         []
     }
+
+    /// Defaults to `.public`; sensitive routes override this explicitly.
+    var cacheSensitivity: AO3CacheSensitivity {
+        .public
+    }
 }
 
 // MARK: - Explicit CacheKey Overrides for Routes with Ambiguous pathSuffix
@@ -60,6 +66,13 @@ extension AO3ResourceAction {
         case .new: return "new"
         case .show(let id): return "show-\(String(describing: id).ao3CacheKeySafe)"
         case .edit(let id): return "edit-\(String(describing: id).ao3CacheKeySafe)"
+        }
+    }
+
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .index, .show: return .public
+        case .new, .edit: return .sensitive
         }
     }
 }
@@ -135,11 +148,200 @@ extension AO3AdminCreationAction {
         case .removePseud: return "remove_pseud"
         }
     }
+
+    public var cacheSensitivity: AO3CacheSensitivity { .sensitive }
+}
+
+// MARK: - Explicit CacheSensitivity Overrides for Routes
+
+extension AO3WorkRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .main, .fullWork, .navigate, .share, .hitCount, .kudos, .chapter:
+            return .public
+        case .bookmarks(let action):
+            return action.cacheSensitivity
+        case .collections(let action):
+            return action.cacheSensitivity
+        case .collectionItems(let action):
+            return action.cacheSensitivity
+        case .chapters(let route):
+            return route.cacheSensitivity
+        case .comments(let route):
+            return route.cacheSensitivity
+        case .edit, .preview, .post, .postDraft, .removeUserCreatorship,
+             .editTags, .updateTags, .markForLater, .markAsRead,
+             .confirmDelete, .troubleshooting:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3WorkChaptersRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .index, .show:
+            return .public
+        case .comments(_, let action):
+            return action.cacheSensitivity
+        case .new, .manage, .updatePositions, .edit, .preview, .post, .confirmDelete:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3ModeratedCommentsRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .index, .show:
+            return .public
+        case .new, .unreviewed, .reviewAll, .edit, .approve, .reject:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3ChapterRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .main:
+            return .public
+        case .comments(let action):
+            return action.cacheSensitivity
+        case .edit, .preview, .post, .removeUserCreatorship:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3WorksCollectionRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .index, .cleanWorkSearchParams, .collected:
+            return .public
+        case .new, .import, .drafts, .editMultiple, .confirmDeleteMultiple, .deleteMultiple, .updateMultiple:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3UsersCollectionRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .index:
+            return .public
+        case .login, .logout, .signUp, .editRegistration, .cancelRegistration, .password:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3UserWorksRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .collected, .show:
+            return .public
+        case .drafts, .showMultiple, .editMultiple, .updateMultiple, .deleteMultiple, .new, .edit:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3UserSeriesRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .show:
+            return .public
+        case .serialWorks(_, let action):
+            return action.cacheSensitivity
+        case .new, .edit, .manage:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3UserCommentsRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .index, .show:
+            return .public
+        case .new, .edit, .approve, .reject:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3UserRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .dashboard, .profile, .profilePseuds, .works, .series, .gifts,
+             .allPseuds, .pseud, .tagSets, .collections:
+            return .public
+        case .worksSub(let route):
+            return route.cacheSensitivity
+        case .seriesSub(let route):
+            return route.cacheSensitivity
+        case .bookmarks(let action),
+             .pseudWorks(_, let action),
+             .pseudSeries(_, let action),
+             .pseudBookmarks(_, let action),
+             .relatedWorks(let action):
+            return action.cacheSensitivity
+        case .comments(let route):
+            return route.cacheSensitivity
+        case .editProfile,
+             .changeEmail, .confirmChangeEmail, .changedEmail,
+             .changePassword, .changedPassword,
+             .changeUsername, .changedUsername,
+             .endFirstLogin, .endBanner, .endTosPrompt, .reconfirmEmail,
+             .subscriptions, .deleteSubscription, .confirmDeleteAllSubscriptions, .deleteAllSubscriptions,
+             .newPseud, .editPseud,
+             .muted, .confirmMute, .muteItem, .confirmUnmute,
+             .blocked, .confirmBlock, .blockItem, .confirmUnblock,
+             .favoriteTags, .deleteFavoriteTag,
+             .history, .newHistoryItem, .historyItem, .editHistoryItem, .clearHistory, .clearHistoryAction,
+             .inbox, .inboxAction,
+             .stats, .preferences, .skins,
+             .nominations, .assignments, .claims, .signups,
+             .collectionItems, .creatorships, .externalAuthors, .invitations:
+            return .sensitive
+        }
+    }
+}
+
+extension AO3NewsRoute {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .main, .kudos:
+            return .public
+        case .comments(let route):
+            return route.cacheSensitivity
+        case .drafts, .new, .edit, .post, .preview:
+            return .sensitive
+        }
+    }
 }
 
 // MARK: - AO3Endpoint: AO3Cachable
 
 extension AO3Endpoint: AO3Cachable {
+    public var cacheSensitivity: AO3CacheSensitivity {
+        switch self {
+        case .work(_, let route): return route.cacheSensitivity
+        case .user(_, let route): return route.cacheSensitivity
+        case .chapter(_, let route): return route.cacheSensitivity
+        case .worksCollection(let route): return route.cacheSensitivity
+        case .usersCollection(let route): return route.cacheSensitivity
+        case .news(_, let route): return route.cacheSensitivity
+        case .relatedWork(let action), .serialWork(let action), .knownIssue(let action): return action.cacheSensitivity
+        case .invitation, .userInviteRequest, .inviteRequest,
+             .signup, .claim, .completeClaim, .activate, .orphan,
+             .abuseReport, .support, .openDoors, .apiV2, .admin, .admins:
+            return .sensitive
+        default:
+            return .public
+        }
+    }
     public var cacheKey: String {
         let rawKey: String
         switch self {

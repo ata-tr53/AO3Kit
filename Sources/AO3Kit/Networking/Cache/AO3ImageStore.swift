@@ -14,35 +14,65 @@ public actor AO3ImageStore {
         init(data: Data) { self.data = data }
     }
     
+    private struct StoreMetadata: Codable, Equatable {
+        let isEncrypted: Bool
+        let encryptionVersion: String?
+    }
+    
+    private static let metadataFileName = "AO3ImageStore_Meta.json"
+    
     private let fileManager = FileManager.default
     private let diskCacheURL: URL
+    private var metadataURL: URL { diskCacheURL.appendingPathComponent(Self.metadataFileName) }
     private let memoryCache = NSCache<NSString, MemoryEntry>()
     
     public let storageStrategy: AO3CacheStrategy
     public let diskByteLimit: Int
+    public let fileProtection: AO3FileProtection
+    public let encryption: AO3CacheEncryptionConfig
     
-    private var usesMemory: Bool { storageStrategy == .memoryOnly || storageStrategy == .both }
-    private var usesDisk: Bool { storageStrategy == .diskOnly || storageStrategy == .both }
+    private var usesMemory: Bool { storageStrategy.usesMemory }
+    private var usesDisk: Bool { storageStrategy.usesDisk }
     
     public init(
         diskDirectoryName: String = "AO3KitImageCache",
+        baseDirectoryURL: URL? = nil,
         storageStrategy: AO3CacheStrategy = .both,
         memoryCountLimit: Int = 50,
-        diskByteLimit: Int = 100 * 1024 * 1024 // 100 MB default for images
+        diskByteLimit: Int = 100 * 1024 * 1024, // 100 MB default for images
+        fileProtection: AO3FileProtection = .completeUntilFirstUserAuthentication,
+        encryption: AO3CacheEncryptionConfig = .none
     ) {
         self.storageStrategy = storageStrategy
         self.diskByteLimit = diskByteLimit
+        self.fileProtection = fileProtection
+        self.encryption = encryption
         self.memoryCache.countLimit = memoryCountLimit
         
         let fallbackDir = fileManager.temporaryDirectory
-        let baseCacheDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
+        let defaultBaseDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? fallbackDir
+        let baseCacheDir = baseDirectoryURL ?? defaultBaseDir
         let cacheDir = baseCacheDir.appendingPathComponent(diskDirectoryName)
         self.diskCacheURL = cacheDir
         
-        if storageStrategy != .memoryOnly {
-            if !fileManager.fileExists(atPath: cacheDir.path) {
-                try? fileManager.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        if storageStrategy.usesDisk {
+            AO3DiskHardening.ensurePrivateDirectory(at: cacheDir, fileManager: fileManager)
+            let currentMeta = StoreMetadata(isEncrypted: encryption.isDataEncrypted, encryptionVersion: encryption.version)
+            let metaURL = cacheDir.appendingPathComponent(Self.metadataFileName)
+            let shouldSweepExisting: Bool
+            if let data = try? Data(contentsOf: metaURL),
+               let savedMeta = try? JSONDecoder().decode(StoreMetadata.self, from: data) {
+                shouldSweepExisting = (savedMeta != currentMeta)
+            } else {
+                shouldSweepExisting = currentMeta.isEncrypted || currentMeta.encryptionVersion != nil
+            }
+            if shouldSweepExisting {
+                try? fileManager.removeItem(at: cacheDir)
+                AO3DiskHardening.ensurePrivateDirectory(at: cacheDir, fileManager: fileManager)
+            }
+            if let encoded = try? JSONEncoder().encode(currentMeta) {
+                AO3DiskHardening.writePrivateFile(encoded, to: metaURL, protection: fileProtection, fileManager: fileManager)
             }
         }
     }
@@ -60,7 +90,18 @@ public actor AO3ImageStore {
         // 2. Check Disk
         if usesDisk {
             var fileURL = diskCacheURL.appendingPathComponent(safeFileName(for: key))
-            if let diskData = try? Data(contentsOf: fileURL) {
+            if let rawDiskData = try? Data(contentsOf: fileURL) {
+                let diskData: Data
+                if let decryptData = encryption.decryptData {
+                    guard let decrypted = try? decryptData(rawDiskData) else {
+                        try? fileManager.removeItem(at: fileURL)
+                        return nil
+                    }
+                    diskData = decrypted
+                } else {
+                    diskData = rawDiskData
+                }
+                
                 // Populate RAM for subsequent reads
                 if usesMemory {
                     memoryCache.setObject(MemoryEntry(data: diskData), forKey: nsKey)
@@ -88,8 +129,15 @@ public actor AO3ImageStore {
         }
         
         if usesDisk {
+            let dataToWrite: Data
+            if let encryptData = encryption.encryptData {
+                guard let encrypted = try? encryptData(data) else { return }
+                dataToWrite = encrypted
+            } else {
+                dataToWrite = data
+            }
             let fileURL = diskCacheURL.appendingPathComponent(safeFileName(for: key))
-            try? data.write(to: fileURL, options: Self.diskWriteOptions)
+            AO3DiskHardening.writePrivateFile(dataToWrite, to: fileURL, protection: fileProtection, fileManager: fileManager)
             enforceDiskLimit()
         }
     }
@@ -108,7 +156,11 @@ public actor AO3ImageStore {
         memoryCache.removeAllObjects()
         if usesDisk {
             try? fileManager.removeItem(at: diskCacheURL)
-            try? fileManager.createDirectory(at: diskCacheURL, withIntermediateDirectories: true)
+            AO3DiskHardening.ensurePrivateDirectory(at: diskCacheURL, fileManager: fileManager)
+            let currentMeta = StoreMetadata(isEncrypted: encryption.isDataEncrypted, encryptionVersion: encryption.version)
+            if let encoded = try? JSONEncoder().encode(currentMeta) {
+                AO3DiskHardening.writePrivateFile(encoded, to: metadataURL, protection: fileProtection, fileManager: fileManager)
+            }
         }
     }
     
@@ -122,7 +174,7 @@ public actor AO3ImageStore {
         var totalSize = 0
         var cacheFiles: [(url: URL, size: Int, accessDate: Date)] = []
         
-        for url in fileURLs {
+        for url in fileURLs where url.lastPathComponent != Self.metadataFileName {
             if let resources = try? url.resourceValues(forKeys: Set(keys)),
                let size = resources.fileSize,
                let accessDate = resources.contentAccessDate {
@@ -142,15 +194,8 @@ public actor AO3ImageStore {
         }
     }
     
-    private static var diskWriteOptions: Data.WritingOptions {
-        #if os(iOS) || os(watchOS) || os(tvOS) || os(visionOS)
-        return [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        #else
-        return [.atomic]
-        #endif
-    }
-    
     private func safeFileName(for key: String) -> String {
-        key.ao3DiskFileName
+        let base = encryption.obfuscateFileName?(key) ?? key
+        return base.ao3DiskFileName
     }
 }

@@ -7,10 +7,112 @@
 
 import Foundation
 
-public enum AO3CacheStrategy: Sendable {
+/// Controls which entries an ``AO3Cache`` is permitted to persist to disk.
+public enum AO3DiskCachePolicy: Sendable, Equatable, Hashable {
+    /// Persist only `.public` entries to disk; `.sensitive` entries stay in memory only (or are skipped under `.diskOnly`).
+    case publicOnly
+    /// Persist both `.public` and `.sensitive` entries to disk.
+    case all
+}
+
+/// Classifies whether cached data is safe to persist to disk under ``AO3DiskCachePolicy/publicOnly``.
+public enum AO3CacheSensitivity: String, Sendable, Equatable, Hashable, Codable {
+    /// Publicly accessible Archive data (works, tags, public profiles, news, status).
+    case `public`
+    /// Account-private or user-specific data (inbox, reading history, preferences, muted/blocked lists, own profile/bookmarks, drafts, forms).
+    case sensitive
+}
+
+public enum AO3CacheStrategy: Sendable, Equatable, Hashable {
     case memoryOnly
-    case diskOnly
-    case both
+    case diskOnly(AO3DiskCachePolicy)
+    case both(AO3DiskCachePolicy)
+
+    /// Disk-only caching with the default ``AO3DiskCachePolicy/publicOnly`` policy.
+    public static var diskOnly: AO3CacheStrategy { .diskOnly(.publicOnly) }
+    /// Memory + disk caching with the default ``AO3DiskCachePolicy/publicOnly`` policy.
+    public static var both: AO3CacheStrategy { .both(.publicOnly) }
+
+    internal var usesMemory: Bool {
+        switch self {
+        case .memoryOnly, .both: return true
+        case .diskOnly: return false
+        }
+    }
+
+    internal var diskPolicy: AO3DiskCachePolicy? {
+        switch self {
+        case .memoryOnly: return nil
+        case .diskOnly(let policy), .both(let policy): return policy
+        }
+    }
+
+    internal var usesDisk: Bool { diskPolicy != nil }
+
+    internal func allowsDiskPersistence(for sensitivity: AO3CacheSensitivity) -> Bool {
+        guard let policy = diskPolicy else { return false }
+        switch policy {
+        case .all: return true
+        case .publicOnly: return sensitivity == .public
+        }
+    }
+}
+
+/// File-protection class applied to disk cache writes on iOS, watchOS, tvOS, and visionOS.
+///
+/// On macOS, Linux, and Android, disk cache directories and files still receive owner-only POSIX
+/// permissions (`0700` / `0600`) and atomic writes.
+public enum AO3FileProtection: Sendable, Equatable, Hashable {
+    /// Files remain readable after the device has been unlocked once since boot (allows background reads).
+    case completeUntilFirstUserAuthentication
+    /// Files are inaccessible whenever the device is locked.
+    case complete
+
+    internal var writingOptions: Data.WritingOptions {
+        #if os(iOS) || os(watchOS) || os(tvOS) || os(visionOS)
+        switch self {
+        case .completeUntilFirstUserAuthentication:
+            return [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        case .complete:
+            return [.atomic, .completeFileProtection]
+        }
+        #else
+        return [.atomic]
+        #endif
+    }
+}
+
+internal enum AO3DiskHardening {
+    static func ensurePrivateDirectory(at url: URL, fileManager: FileManager = .default) {
+        if !fileManager.fileExists(atPath: url.path) {
+            try? fileManager.createDirectory(
+                at: url,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+        }
+        try? fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        #if canImport(Darwin)
+        var mutableURL = url
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        try? mutableURL.setResourceValues(resourceValues)
+        #endif
+    }
+
+    static func writePrivateFile(
+        _ data: Data,
+        to url: URL,
+        protection: AO3FileProtection,
+        fileManager: FileManager = .default
+    ) {
+        do {
+            try data.write(to: url, options: protection.writingOptions)
+            try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        } catch {
+            // Disk cache writes are best-effort; memory cache remains authoritative.
+        }
+    }
 }
 
 public enum AO3CacheExpirationStrategy: Sendable {

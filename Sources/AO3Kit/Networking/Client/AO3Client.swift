@@ -101,6 +101,9 @@ public final class AO3Client: Sendable {
             if !bypassAdultBlock {
                 deleteAdultBlockBypassCookie()
             }
+            Task {
+                await self.cache.clearAll()
+            }
         }
     }
     
@@ -465,7 +468,7 @@ public final class AO3Client: Sendable {
             let result = try await taskTracker.track(key: taskKey) {
                 return try await self.fetchPage(for: validURL, page: page, parser: parser)
             }
-            try? await cache.set(result, for: cacheID, manualKey: manualKey)
+            try? await cache.set(result, for: cacheID, manualKey: manualKey, sensitivity: cacheSensitivity(for: cacheID))
             return AO3Loaded(value: result, source: .network, cacheID: cacheID, cacheKey: cacheKey)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
@@ -573,7 +576,7 @@ public final class AO3Client: Sendable {
             let result = try await taskTracker.track(key: taskKey) {
                 return try await self.fetchAll(for: validURL, maxPages: maxPages, progressHandler: progressHandler, parser: parser)
             }
-            try? await cache.set(result, for: cacheID, manualKey: manualKey)
+            try? await cache.set(result, for: cacheID, manualKey: manualKey, sensitivity: cacheSensitivity(for: cacheID))
             return AO3Loaded(value: result, source: .network, cacheID: cacheID, cacheKey: cacheKey)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
@@ -750,7 +753,7 @@ public final class AO3Client: Sendable {
                 let html = try await self.performRequest(url: validURL, method: .get, headers: headers)
                 return try await parser(html)
             }
-            try? await cache.set(result, for: cacheID, manualKey: manualKey)
+            try? await cache.set(result, for: cacheID, manualKey: manualKey, sensitivity: cacheSensitivity(for: cacheID))
             return AO3Loaded(value: result, source: .network, cacheID: cacheID, cacheKey: cacheKey)
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
@@ -761,6 +764,19 @@ public final class AO3Client: Sendable {
             }
             throw error
         }
+    }
+
+    internal func cacheSensitivity(for cacheID: AO3CacheID?) -> AO3CacheSensitivity {
+        guard let endpoint = cacheID?.endpoint else { return .public }
+        if endpoint.cacheSensitivity == .sensitive {
+            return .sensitive
+        }
+        if case .user(let username, _) = endpoint,
+           let currentUser = cachedUsername,
+           currentUser.caseInsensitiveCompare(username) == .orderedSame {
+            return .sensitive
+        }
+        return .public
     }
 
 
