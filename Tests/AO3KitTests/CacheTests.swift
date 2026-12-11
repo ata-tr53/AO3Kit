@@ -4,6 +4,9 @@
 //
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 #if canImport(CryptoKit)
 import CryptoKit
@@ -1169,5 +1172,103 @@ struct CacheTests {
         // Explicit removal unregisters immediately.
         AO3Session.removeMockHandler(for: active)
         #expect(!AO3MockURLProtocol.hasScopedHandler(for: activeID))
+    }
+
+    @Test("AO3CommentThread and AO3CommentParent parse chapter, work, admin post, and tag parents and decode legacy chapter JSON")
+    func commentModelRefactorAndParentParsing() throws {
+        // 1. Multi-chapter comment with span.parent
+        let chapterHTML = """
+        <html><body><ol class="thread">
+          <li class="comment group user-42" id="comment_1001">
+            <h4 class="heading byline">
+              <a href="/users/reader/pseuds/reader">reader</a>
+              <span class="parent">on <a href="/works/555/chapters/777">Chapter 3</a></span>
+              <span class="posted datetime"><abbr class="day">Mon</abbr> <span class="date">01</span> <abbr class="month">Dec</abbr> <span class="year">2026</span> <span class="time">12:00PM</span> <abbr class="timezone">UTC</abbr></span>
+            </h4>
+            <blockquote class="userstuff"><p>Loved this chapter!</p></blockquote>
+          </li>
+        </ol></body></html>
+        """
+        let chapterThreads = try AO3Parser.parseComments(html: chapterHTML)
+        let chapterComment = try #require(chapterThreads.first?.rootComment)
+        #expect(chapterComment.id == 1001)
+        if case .chapter(let link) = chapterComment.parent {
+            #expect(link.id == 777)
+            #expect(link.workID == 555)
+            #expect(link.index == 3)
+            #expect(chapterComment.parent?.commentTarget == .chapter(id: 777))
+        } else {
+            Issue.record("Expected .chapter parent, got \(String(describing: chapterComment.parent))")
+        }
+
+        // 2. Standalone admin post comment thread using page-level h3.heading
+        let adminPostHTML = """
+        <html><body><div id="main">
+          <h3 class="heading">Comment on <a href="/admin_posts/321">Site News</a></h3>
+          <ol class="thread">
+            <li class="comment group" id="comment_2002">
+              <h4 class="heading byline"><span>Guest</span></h4>
+              <blockquote class="userstuff"><p>Thanks for the update!</p></blockquote>
+            </li>
+          </ol>
+        </div></body></html>
+        """
+        let adminThreads = try AO3Parser.parseComments(html: adminPostHTML)
+        let adminComment = try #require(adminThreads.first?.rootComment)
+        #expect(adminComment.parent == .adminPost(id: 321, title: "Site News"))
+        #expect(adminComment.parent?.commentTarget == .adminPost(id: 321))
+
+        // 3. Standalone tag wrangling comment thread using page-level h3.heading
+        let tagHTML = """
+        <html><body><div id="main">
+          <h3 class="heading">Comment on <a href="/tags/A*s*B">A/B</a></h3>
+          <ol class="thread">
+            <li class="comment group" id="comment_3003">
+              <h4 class="heading byline"><span>Wrangler</span></h4>
+              <blockquote class="userstuff"><p>Canonized!</p></blockquote>
+            </li>
+          </ol>
+        </div></body></html>
+        """
+        let tagThreads = try AO3Parser.parseComments(html: tagHTML)
+        let tagComment = try #require(tagThreads.first?.rootComment)
+        #expect(tagComment.parent == .tag(name: "A/B"))
+        #expect(tagComment.parent?.commentTarget == .tag(name: "A/B"))
+
+        // 4. Standalone single-chapter work comment thread
+        let workHTML = """
+        <html><body><div id="main">
+          <h3 class="heading">Comment on <a href="/works/888">One Shot</a></h3>
+          <ol class="thread">
+            <li class="comment group" id="comment_4004">
+              <h4 class="heading byline"><span>Reader</span></h4>
+              <blockquote class="userstuff"><p>Great oneshot!</p></blockquote>
+            </li>
+          </ol>
+        </div></body></html>
+        """
+        let workThreads = try AO3Parser.parseComments(html: workHTML)
+        let workComment = try #require(workThreads.first?.rootComment)
+        #expect(workComment.parent == .work(id: 888, title: "One Shot"))
+        #expect(workComment.parent?.commentTarget == .work(id: 888))
+
+        // 5. Legacy JSON with "chapter" key decodes into parent == .chapter(...)
+        struct LegacyCommentJSON: Encodable {
+            let id: Int
+            let postDate: Date
+            let contentHTML: String
+            let chapter: AO3ChapterLink
+            let isDeleted: Bool
+        }
+        let legacyLink = AO3ChapterLink(id: 99, index: 2, name: "Chapter 2", releaseDate: nil, workID: 42)
+        let legacyData = try JSONEncoder().encode(LegacyCommentJSON(
+            id: 5005,
+            postDate: Date(timeIntervalSince1970: 1_700_000_000),
+            contentHTML: "<p>Legacy</p>",
+            chapter: legacyLink,
+            isDeleted: false
+        ))
+        let decoded = try JSONDecoder().decode(AO3Comment.self, from: legacyData)
+        #expect(decoded.parent == .chapter(legacyLink))
     }
 }

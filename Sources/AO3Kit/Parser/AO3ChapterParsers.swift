@@ -76,28 +76,32 @@ public extension AO3Parser {
     
     // MARK: - Comments Parser
     
-    static func parseComments(html: String) throws -> [AO3ChapterCommentThread] {
+    static func parseComments(html: String) throws -> [AO3CommentThread] {
         try withDocument(html: html) { doc in
             guard let root = try doc.select("ol.thread").first() else { return [] }
-            return try parseCommentThread(root)
+            let fallbackParent = parsePageLevelCommentParent(from: doc)
+            return try parseCommentThread(root, fallbackParent: fallbackParent)
         }
     }
     
-    private static func parseCommentThread(_ ol: Element) throws -> [AO3ChapterCommentThread] {
+    private static func parseCommentThread(
+        _ ol: Element,
+        fallbackParent: AO3CommentParent?
+    ) throws -> [AO3CommentThread] {
         let listItems = try ol.select("> li.comment").array()
         
         return try listItems.map { li in
-            let comment = try parseSingleComment(li)
-            var replies: [AO3ChapterCommentThread] = []
+            let comment = try parseSingleComment(li, fallbackParent: fallbackParent)
+            var replies: [AO3CommentThread] = []
             
             if let nestedOl = try li.select("> ol.thread").first() {
-                replies = try parseCommentThread(nestedOl)
+                replies = try parseCommentThread(nestedOl, fallbackParent: fallbackParent)
             } else if let sibling = try li.nextElementSibling(),
                       let nestedOl = try sibling.select("> ol.thread").first() {
-                replies = try parseCommentThread(nestedOl)
+                replies = try parseCommentThread(nestedOl, fallbackParent: fallbackParent)
             }
             
-            return AO3ChapterCommentThread(
+            return AO3CommentThread(
                 id: comment.id,
                 rootComment: comment,
                 replies: replies.isEmpty ? nil : replies
@@ -105,7 +109,10 @@ public extension AO3Parser {
         }
     }
     
-    private static func parseSingleComment(_ li: Element) throws -> AO3ChapterComment {
+    private static func parseSingleComment(
+        _ li: Element,
+        fallbackParent: AO3CommentParent?
+    ) throws -> AO3Comment {
         let id = Int(try li.attr("id").replacingOccurrences(of: "comment_", with: "")) ?? 0
         let isDeleted = (try? li.select("blockquote.userstuff").isEmpty()) ?? true
         let profilePicture = parseImage(from: try li.select("div.icon img.icon").first())
@@ -129,45 +136,83 @@ public extension AO3Parser {
         let lastEdited = try li.select("p.edited.datetime").first().map { try parseCommentDate(from: $0) }
         let contentHTML = isDeleted ? "" : (try li.select("blockquote.userstuff").html())
         
-        var parsedChapter: AO3ChapterLink? = nil
-        if let parentAnchor = try li.select("span.parent a").first() {
-            let href = try parentAnchor.attr("href")
-            let name = try parentAnchor.text()
-            let urlComponents = href.split(separator: "/").map(String.init)
-            
-            var parsedWorkID: Int? = nil
-            var parsedChapterID = 0
-            
-            if urlComponents.count >= 4, urlComponents[0] == "works", urlComponents[2] == "chapters" {
-                parsedWorkID = Int(urlComponents[1])
-                parsedChapterID = Int(urlComponents[3]) ?? 0
-            } else if urlComponents.count >= 2, urlComponents[0] == "chapters" {
-                parsedChapterID = Int(urlComponents[1]) ?? 0
-            }
-            
-            let parsedIndex = name.range(of: #"\d+"#, options: .regularExpression).flatMap { Int(name[$0]) } ?? 0
-            
-            if parsedChapterID != 0 {
-                parsedChapter = AO3ChapterLink(
-                    id: parsedChapterID,
-                    index: parsedIndex,
-                    name: name,
-                    releaseDate: nil,
-                    workID: parsedWorkID
-                )
-            }
-        }
+        let parsedParent = (try? li.select("span.parent a").first()).flatMap(parseCommentParent(from:)) ?? fallbackParent
         
-        return AO3ChapterComment(
+        return AO3Comment(
             id: id,
             user: user,
             ao3userID: parsedAO3UserID,
             postDate: postedDate,
             lastEdited: lastEdited,
             contentHTML: contentHTML,
-            chapter: parsedChapter,
+            parent: parsedParent,
             isDeleted: isDeleted
         )
+    }
+
+    private static func parsePageLevelCommentParent(from doc: Document) -> AO3CommentParent? {
+        guard let heading = try? doc.select("#main > h3.heading, h3.heading").first(),
+              let anchor = try? heading.select("a").first() else {
+            return nil
+        }
+        return parseCommentParent(from: anchor)
+    }
+
+    private static func parseCommentParent(from anchor: Element) -> AO3CommentParent? {
+        guard let href = try? anchor.attr("href"), !href.isEmpty else { return nil }
+        let name = (try? anchor.text())?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        // Strip scheme/host if absolute, and drop query/fragment before inspecting path segments.
+        let pathOnly: String
+        if let url = URL(string: href), !url.path.isEmpty {
+            pathOnly = url.path
+        } else {
+            pathOnly = href.split(separator: "?").first.map(String.init) ?? href
+        }
+        let segments = pathOnly.split(separator: "/").map(String.init)
+
+        if segments.count >= 4, segments[0] == "works", segments[2] == "chapters",
+           let chapterID = Int(segments[3]) {
+            let workID = Int(segments[1])
+            let index = name.range(of: #"\d+"#, options: .regularExpression).flatMap { Int(name[$0]) } ?? 0
+            return .chapter(AO3ChapterLink(
+                id: chapterID,
+                index: index,
+                name: name,
+                releaseDate: nil,
+                workID: workID
+            ))
+        }
+
+        if segments.count >= 2, segments[0] == "chapters",
+           let chapterID = Int(segments[1]) {
+            let index = name.range(of: #"\d+"#, options: .regularExpression).flatMap { Int(name[$0]) } ?? 0
+            return .chapter(AO3ChapterLink(
+                id: chapterID,
+                index: index,
+                name: name,
+                releaseDate: nil,
+                workID: nil
+            ))
+        }
+
+        if segments.count >= 2, segments[0] == "works",
+           let workID = Int(segments[1]) {
+            return .work(id: workID, title: name)
+        }
+
+        if segments.count >= 2, segments[0] == "admin_posts",
+           let postID = Int(segments[1]) {
+            return .adminPost(id: postID, title: name)
+        }
+
+        if segments.count >= 2, segments[0] == "tags" {
+            let decodedSlug = (segments[1].removingPercentEncoding ?? segments[1]).ao3TagDecoded
+            let tagName = name.isEmpty ? decodedSlug : name
+            return .tag(name: tagName)
+        }
+
+        return nil
     }
     
     private static func parseCommentDate(from container: Element?) throws -> Date {

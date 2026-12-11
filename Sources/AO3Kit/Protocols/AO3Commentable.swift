@@ -148,8 +148,8 @@ public enum AO3ModeratedCommentTarget: Sendable, Equatable, Hashable, Codable {
 /// A model representing an AO3 resource that can be commented on or replied to.
 ///
 /// Conforming types include works (`AO3FicModel`), chapters (`AO3ChapterLink`),
-/// official news posts (`AO3AdminPost`), comments (`AO3ChapterCommentThread`,
-/// `AO3ChapterComment`, `AO3CommentLink`, `AO3Notification`), and tags (`AO3TagModel`,
+/// official news posts (`AO3AdminPost`), comments (`AO3CommentThread`,
+/// `AO3Comment`, `AO3CommentLink`, `AO3Notification`), and tags (`AO3TagModel`,
 /// restricted to Tag Wranglers and Archive Admins on AO3).
 public protocol AO3Commentable: AO3Response {
     var commentTarget: AO3CommentTarget { get }
@@ -196,12 +196,12 @@ extension AO3AdminPost: AO3Commentable {
     public var commentTarget: AO3CommentTarget { .adminPost(id: id) }
 }
 
-extension AO3ChapterCommentThread: AO3Commentable, AO3ModerableComment {
+extension AO3CommentThread: AO3Commentable, AO3ModerableComment {
     public var commentTarget: AO3CommentTarget { .comment(id: id) }
     public var commentID: Int { id }
 }
 
-extension AO3ChapterComment: AO3Commentable, AO3ModerableComment {
+extension AO3Comment: AO3Commentable, AO3ModerableComment {
     public var commentTarget: AO3CommentTarget { .comment(id: id) }
     public var commentID: Int { id }
 }

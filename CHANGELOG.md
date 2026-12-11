@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Default `User-Agent` Debug Warning:** Added a one-time `#if DEBUG` warning when `AO3Client` is initialized with `AO3UserAgent.default` on non-mock sessions, and updated `README.md` with custom `AO3UserAgent` setup and Responsible Use guidance.
 
 ### Changed
+- **Renamed Comment Models & Polymorphic Parent (`AO3CommentThread`, `AO3Comment`, `AO3CommentParent`):** Renamed `AO3ChapterCommentThread` and `AO3ChapterComment` to `AO3CommentThread` and `AO3Comment` to reflect comments across works, chapters, admin posts, and tags, and replaced `AO3Comment.chapter` with `AO3Comment.parent: AO3CommentParent?` (`.chapter(AO3ChapterLink)`, `.work(id:title:)`, `.adminPost(id:title:)`, `.tag(name:)`) with page-level parent parsing on `/comments/:id` threads and backward-compatible JSON decoding for legacy `chapter` payloads.
 - **Per-Client `AO3StatusMonitor` Session, User-Agent & Memory-Only Cache:** Scoped `client.status` to a per-`AO3Client` `AO3StatusMonitor` configured with the client's `session` (defaulting to `AO3Session.default`) and `userAgent`, and switched its internal status cache to `.memoryOnly` to prevent multi-client disk collisions and keep default status checks off disk.
 - **Session & Host Boundary Cache Cleanup:** `AO3Client` now also clears `imageStore` on login and logout (`logout()` / `logoutFromServer()`), and clears `cache` when switching the active `AO3Host` via `client.host` or `client.setHost(_:)`.
 
@@ -34,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scoped Mock Session Cleanup (`AO3Session.removeMockHandler(for:)`):** Tracked mock sessions weakly in `AO3MockURLProtocol` so deallocated mock sessions are automatically pruned, and added `AO3Session.removeMockHandler(for:)` for explicit immediate unregistration.
 
 ### Deprecated
+- **`AO3ChapterCommentThread`, `AO3ChapterComment` & `AO3Comment.chapter`:** Deprecated in favor of `AO3CommentThread`, `AO3Comment`, and `AO3Comment.parent` (`AO3CommentParent`).
 - **`AO3StatusMonitor.shared`:** Deprecated in favor of `client.status` on an `AO3Client` instance.
 
 ## [0.4.0] - 2026-12-09

@@ -45,7 +45,7 @@ internal extension AO3Client {
     func fetchCommentThread(
         for commentID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3ChapterCommentThread> {
+    ) async throws -> AO3Loaded<AO3CommentThread> {
         return try await fetchCachedItem(
             endpoint: .commentThread(id: commentID),
             fallbackStrategy: fallbackStrategy

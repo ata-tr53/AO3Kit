@@ -121,7 +121,7 @@ public struct AO3WorksAPI: Sendable {
         for target: AO3CommentTarget,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3CommentThread>> {
         try await client.comments.page(for: target, page: page, fallbackStrategy: fallbackStrategy)
     }
     
@@ -132,7 +132,7 @@ public struct AO3WorksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
+    ) async throws -> AO3Loaded<[AO3CommentThread]> {
         try await client.comments.all(
             for: target,
             maxPages: maxPages,
@@ -146,7 +146,7 @@ public struct AO3WorksAPI: Sendable {
     public func commentThread(
         for commentID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3ChapterCommentThread> {
+    ) async throws -> AO3Loaded<AO3CommentThread> {
         try await client.comments.thread(id: commentID, fallbackStrategy: fallbackStrategy)
     }
     
@@ -313,7 +313,7 @@ public struct AO3WorksAPI: Sendable {
         for target: Target,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3CommentThread>> {
         try await client.comments.page(for: target, page: page, fallbackStrategy: fallbackStrategy)
     }
 
@@ -324,7 +324,7 @@ public struct AO3WorksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
+    ) async throws -> AO3Loaded<[AO3CommentThread]> {
         try await client.comments.all(
             for: target,
             maxPages: maxPages,
@@ -416,7 +416,7 @@ public struct AO3WorksAPI: Sendable {
         for workID: Int,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3CommentThread>> {
         try await client.comments.unreviewedPage(for: .work(id: workID), page: page, fallbackStrategy: fallbackStrategy)
     }
 
@@ -426,7 +426,7 @@ public struct AO3WorksAPI: Sendable {
         for fic: Fic,
         page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3ChapterCommentThread>> {
+    ) async throws -> AO3Loaded<AO3PaginatedResult<AO3CommentThread>> {
         try await client.comments.unreviewedPage(for: fic, page: page, fallbackStrategy: fallbackStrategy)
     }
 
@@ -437,7 +437,7 @@ public struct AO3WorksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
+    ) async throws -> AO3Loaded<[AO3CommentThread]> {
         try await client.comments.allUnreviewed(
             for: .work(id: workID),
             maxPages: maxPages,
@@ -453,7 +453,7 @@ public struct AO3WorksAPI: Sendable {
         maxPages: AO3PageLimit = .pages(10),
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
         progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
-    ) async throws -> AO3Loaded<[AO3ChapterCommentThread]> {
+    ) async throws -> AO3Loaded<[AO3CommentThread]> {
         try await client.comments.allUnreviewed(
             for: fic,
             maxPages: maxPages,
@@ -710,7 +710,7 @@ public struct AO3WorksAPI: Sendable {
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) -> AO3PageSequence<AO3ChapterCommentThread> {
+    ) -> AO3PageSequence<AO3CommentThread> {
         client.comments.pages(for: target, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 
@@ -721,7 +721,7 @@ public struct AO3WorksAPI: Sendable {
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) -> AO3PageSequence<AO3ChapterCommentThread> {
+    ) -> AO3PageSequence<AO3CommentThread> {
         client.comments.pages(for: target, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 
@@ -732,7 +732,7 @@ public struct AO3WorksAPI: Sendable {
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) -> AO3PageSequence<AO3ChapterCommentThread> {
+    ) -> AO3PageSequence<AO3CommentThread> {
         client.comments.unreviewedPages(for: .work(id: workID), startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 
@@ -743,7 +743,7 @@ public struct AO3WorksAPI: Sendable {
         startingAt startPage: Int = 1,
         maxPages: AO3PageLimit = .unlimited,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
-    ) -> AO3PageSequence<AO3ChapterCommentThread> {
+    ) -> AO3PageSequence<AO3CommentThread> {
         client.comments.unreviewedPages(for: fic, startingAt: startPage, maxPages: maxPages, fallbackStrategy: fallbackStrategy)
     }
 }
