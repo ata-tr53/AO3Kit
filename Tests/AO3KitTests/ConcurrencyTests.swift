@@ -60,21 +60,24 @@ struct ConcurrencyTests {
     @Test("Cancelling one waiter throws promptly without cancelling remaining waiters")
     func singleWaiterCancellationPreservesOthers() async throws {
         let tracker = AO3TaskTracker()
+        let started = AtomicBox(false)
+
+        let sharedOp: @Sendable () async throws -> String = {
+            started.withLock { $0 = true }
+            try await Task.sleep(for: .milliseconds(250))
+            return "ok"
+        }
 
         let callerA = Task {
-            try await tracker.track(key: "partial-cancel") {
-                try await Task.sleep(for: .milliseconds(80))
-                return "ok"
-            }
+            try await tracker.track(key: "partial-cancel", operation: sharedOp)
         }
         let callerB = Task {
-            try await tracker.track(key: "partial-cancel") {
-                try await Task.sleep(for: .milliseconds(80))
-                return "ok"
-            }
+            try await tracker.track(key: "partial-cancel", operation: sharedOp)
         }
 
-        try await Task.sleep(for: .milliseconds(15))
+        for _ in 0..<50 where !started.value {
+            try await Task.sleep(for: .milliseconds(5))
+        }
         callerA.cancel()
 
         await #expect(throws: CancellationError.self) {
@@ -153,7 +156,7 @@ struct ConcurrencyTests {
 
     @Test("Cancelling a waiting task does not leak a rate-limit slot")
     func cancellationDoesNotLeakSlot() async throws {
-        let limiter = AO3RateLimiter(minimumDelay: 0.08)
+        let limiter = AO3RateLimiter(minimumDelay: 0.25)
         let clock = ContinuousClock()
 
         try await limiter.waitIfNeeded()
@@ -162,19 +165,23 @@ struct ConcurrencyTests {
         let cancelledWaiter = Task {
             try await limiter.waitIfNeeded()
         }
-        try await Task.sleep(for: .milliseconds(15))
+        try await Task.sleep(for: .milliseconds(20))
         cancelledWaiter.cancel()
         await #expect(throws: CancellationError.self) {
             try await cancelledWaiter.value
         }
 
-        try await Task.sleep(for: .milliseconds(75))
+        let remaining = .milliseconds(260) - firstSlot.duration(to: clock.now)
+        if remaining > .zero {
+            try await Task.sleep(for: remaining)
+        }
         let beforeSecond = clock.now
         try await limiter.waitIfNeeded()
         let extraWait = beforeSecond.duration(to: clock.now)
 
-        #expect(firstSlot.duration(to: clock.now) >= .milliseconds(80))
-        #expect(extraWait < .milliseconds(40))
+        #expect(firstSlot.duration(to: clock.now) >= .milliseconds(250))
+        // If the cancelled waiter had leaked a slot, the next caller would wait another ~250 ms.
+        #expect(extraWait < .milliseconds(120))
     }
 
     @Test("Caps imposePenalty(seconds:) at maxPenalty")
