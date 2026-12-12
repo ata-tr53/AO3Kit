@@ -91,7 +91,7 @@ internal extension AO3Client {
             let result = try await taskTracker.track(key: taskKey) {
                 try Task.checkCancellation()
                 if url.isAO3 {
-                    try await AO3RateLimiter.shared.waitIfNeeded(maxWait: self.maxAutomaticRetryAfter)
+                    try await self.rateLimiter.waitIfNeeded(maxWait: self.maxAutomaticRetryAfter)
                 }
                 
                 let requestURL = self.resolvingHost(for: url)
@@ -141,7 +141,7 @@ internal extension AO3Client {
                 if httpResponse.statusCode == 429 || httpResponse.statusCode == 503 {
                     let retrySeconds = Self.parseRetryAfter(from: httpResponse)
                     if url.isAO3 || (httpResponse.url?.isAO3 ?? false) {
-                        await AO3RateLimiter.shared.imposePenalty(seconds: retrySeconds ?? 5)
+                        await self.rateLimiter.imposePenalty(seconds: retrySeconds ?? 5)
                     }
                     throw Self.httpStatusError(httpResponse.statusCode, retryAfter: retrySeconds)
                 }

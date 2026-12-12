@@ -31,6 +31,7 @@ public final class AO3Client: Sendable {
     public let cache: AO3Cache
     internal let imageStore: AO3ImageStore
     internal let taskTracker = AO3TaskTracker()
+    internal let rateLimiter: AO3RateLimiter
     internal let statusMonitor: AO3StatusMonitor
     
     @ObservationIgnored
@@ -207,10 +208,12 @@ public final class AO3Client: Sendable {
         self.maxAutomaticRetryAfter = max(0, maxAutomaticRetryAfter)
         self.restrictImagesToAO3Hosts = restrictImagesToAO3Hosts
         self.maxImageBytes = max(1, maxImageBytes)
+        self.rateLimiter = self.mockID != nil ? AO3RateLimiter() : AO3RateLimiter.shared
         
         self.statusMonitor = AO3StatusMonitor(
             session: session,
-            userAgent: userAgent
+            userAgent: userAgent,
+            rateLimiter: self.rateLimiter
         )
         
         if !bypassAdultBlock {
@@ -938,7 +941,7 @@ public final class AO3Client: Sendable {
             do {
                 try Task.checkCancellation()
                 
-                try await AO3RateLimiter.shared.waitIfNeeded(maxWait: maxAutomaticRetryAfter)
+                try await rateLimiter.waitIfNeeded(maxWait: maxAutomaticRetryAfter)
                 
                 Logger.network.debug("Fetching \(outgoingRequest.url?.absoluteString ?? "unknown URL") (Attempt \(attempt))")
                 let (data, response) = try await session.data(for: outgoingRequest)
@@ -956,7 +959,7 @@ public final class AO3Client: Sendable {
                     } else {
                         Logger.network.warning("HTTP \(httpResponse.statusCode) without Retry-After header. Applying default \(penaltySeconds)s backoff.")
                     }
-                    await AO3RateLimiter.shared.imposePenalty(seconds: penaltySeconds)
+                    await rateLimiter.imposePenalty(seconds: penaltySeconds)
                     throw Self.httpStatusError(httpResponse.statusCode, retryAfter: retrySeconds)
                 }
                 

@@ -20,6 +20,7 @@ public actor AO3StatusMonitor {
     private let session: URLSession
     private let userAgent: String
     private let mockID: String?
+    private let rateLimiter: AO3RateLimiter
     
     private let statusCacheKey = "OTW_System_Status"
     private let incidentsCacheKey = "OTW_Recent_Incidents"
@@ -41,10 +42,27 @@ public actor AO3StatusMonitor {
     ) {
         let sessionConfig = session.configuration
         let mockID = sessionConfig.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String
+        self.init(
+            session: session,
+            userAgent: userAgent,
+            requestTimeout: requestTimeout,
+            rateLimiter: mockID != nil ? AO3RateLimiter() : AO3RateLimiter.shared
+        )
+    }
+    
+    internal init(
+        session: URLSession = AO3Session.default,
+        userAgent: AO3UserAgent = .default,
+        requestTimeout: TimeInterval = 12,
+        rateLimiter: AO3RateLimiter
+    ) {
+        let sessionConfig = session.configuration
+        let mockID = sessionConfig.httpAdditionalHeaders?[AO3MockURLProtocol.mockIDHeader] as? String
         
         self.session = session
         self.userAgent = userAgent.value
         self.mockID = mockID
+        self.rateLimiter = rateLimiter
         self.requestTimeout = requestTimeout
         self.cache = AO3Cache(
             defaultTTL: 600,
@@ -112,7 +130,7 @@ public actor AO3StatusMonitor {
 
             lastFailureDate = nil
             let status = buildStatus(snapshot: pageSnapshot, incidents: incidents)
-            await AO3RateLimiter.shared.updateStatus(status.status)
+            await rateLimiter.updateStatus(status.status)
 
             let statusTTL: TimeInterval? = status.status.isOperational ? nil : outageCacheTTL
             try? await cache.set(status, manualKey: statusCacheKey, ttl: statusTTL)
