@@ -33,7 +33,7 @@ Add `AO3Kit` to your `Package.swift` dependencies (pin to minor versions during 
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.4.0"))
+    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.5.0"))
 ]
 ```
 

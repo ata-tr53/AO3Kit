@@ -5,7 +5,7 @@ All notable changes to `AO3Kit` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-12
 
 ### Added
 - **Reactive Cache Invalidation Notifications (`AO3CacheInvalidation` & `AO3Cache.invalidations()`):** Added `AO3CacheInvalidation` (`reason`, `keys`, `endpoints`, `affects(_:)`) and a cross-platform `AsyncStream<AO3CacheInvalidation>` subscription API (`cache.invalidations()`) on `AO3Cache` that emits whenever entries are invalidated, deleted, or cleared (including cascaded `relatedEndpoints` and paginated sub-keys), without firing on writes.
@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Renamed Comment Models & Polymorphic Parent (`AO3CommentThread`, `AO3Comment`, `AO3CommentParent`):** Renamed `AO3ChapterCommentThread` and `AO3ChapterComment` to `AO3CommentThread` and `AO3Comment` to reflect comments across works, chapters, admin posts, and tags, and replaced `AO3Comment.chapter` with `AO3Comment.parent: AO3CommentParent?` (`.chapter(AO3ChapterLink)`, `.work(id:title:)`, `.adminPost(id:title:)`, `.tag(name:)`) with page-level parent parsing on `/comments/:id` threads and backward-compatible JSON decoding for legacy `chapter` payloads.
 - **Per-Client `AO3StatusMonitor` Session, User-Agent & Memory-Only Cache:** Scoped `client.status` to a per-`AO3Client` `AO3StatusMonitor` configured with the client's `session` (defaulting to `AO3Session.default`) and `userAgent`, and switched its internal status cache to `.memoryOnly` to prevent multi-client disk collisions and keep default status checks off disk.
 - **Session & Host Boundary Cache Cleanup:** `AO3Client` now also clears `imageStore` on login and logout (`logout()` / `logoutFromServer()`), and clears `cache` when switching the active `AO3Host` via `client.host` or `client.setHost(_:)`.
+- **Version Bump:** Updated `AO3Client.version` to `0.5.0`.
 
 ### Fixed
 - **Current-User & Unclassified Cache Sensitivity:** Marked `fetchCurrentUser` (`.home` / `current_user`) explicitly `.sensitive` and failed closed to `.sensitive` for unclassified (`cacheID == nil`) URLs while logged in.
