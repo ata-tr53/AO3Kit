@@ -253,10 +253,114 @@ struct ClientIntegrationTests {
         #expect(bodies[0].contains("commentable_type") && bodies[0].contains("Work"))
         #expect(bodies[1].contains("commentable_type") && bodies[1].contains("AdminPost"))
 
-        let postKudos = try await client.kudos.list(for: .adminPost(id: 77))
+        let postKudos = try await client.kudos.page(for: .adminPost(id: 77))
         #expect(postKudos.value.target == .adminPost(id: 77))
         #expect(postKudos.value.users.map(\.username) == ["reader_one"])
         #expect(postKudos.value.guestCount == 3)
+    }
+
+    @Test("Parses paginated work and admin post kudos pages with h2 totals, h3 guest counts, and multi-page fetching")
+    func paginatedKudosListParsingAndFetching() async throws {
+        let requestedURLs = Mutex<[String]>([])
+
+        let session = AO3Session.makeMock { request in
+            let urlStr = request.url?.absoluteString ?? ""
+            requestedURLs.withLock { $0.append(urlStr) }
+            let pageParam = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                .queryItems?
+                .first(where: { $0.name == "page" })?
+                .value
+            let page = pageParam.flatMap(Int.init) ?? 1
+
+            if request.url?.path == "/works/69441441/kudos" {
+                let html: String
+                if page == 1 {
+                    html = """
+                    <html><body><div id="main" class="kudos-index region" role="main">
+                      <h2 class="heading">1 - 2 of 3 Users Who Left Kudos on <a href="/works/69441441">The Green Plan</a></h2>
+                      <h3 class="heading">54 guests have also left kudos</h3>
+                      <ol role="navigation" aria-label="Pagination" class="pagination actions" title="pagination">
+                        <li><span class="current">1</span></li>
+                        <li><a rel="next" href="/works/69441441/kudos?page=2">2</a></li>
+                        <li class="next"><a rel="next" href="/works/69441441/kudos?page=2">Next →</a></li>
+                      </ol>
+                      <div id="kudos"><p class="kudos">
+                        <a href="/users/whorn0524">whorn0524</a>, and <a href="/users/RazerPlayz">RazerPlayz</a> left kudos on this work!
+                      </p></div>
+                    </div></body></html>
+                    """
+                } else {
+                    html = """
+                    <html><body><div id="main" class="kudos-index region" role="main">
+                      <h2 class="heading">3 - 3 of 3 Users Who Left Kudos on <a href="/works/69441441">The Green Plan</a></h2>
+                      <h3 class="heading">54 guests have also left kudos</h3>
+                      <ol role="navigation" aria-label="Pagination" class="pagination actions" title="pagination">
+                        <li><a href="/works/69441441/kudos?page=1">1</a></li>
+                        <li><span class="current">2</span></li>
+                      </ol>
+                      <div id="kudos"><p class="kudos">
+                        <a href="/users/third_reader">third_reader</a> left kudos on this work!
+                      </p></div>
+                    </div></body></html>
+                    """
+                }
+                return (Data(html.utf8), Self.httpResponse(for: request, statusCode: 200))
+            }
+
+            // Admin post guest-only kudos page (no registered users, single guest)
+            let guestOnlyHTML = """
+            <html><body><div id="main" class="kudos-index region" role="main">
+              <h2 class="heading">Users Who Left Kudos on <a href="/admin_posts/36906">Five Things</a></h2>
+              <h3 class="heading">1 guest has left kudos</h3>
+            </div></body></html>
+            """
+            return (Data(guestOnlyHTML.utf8), Self.httpResponse(for: request, statusCode: 200))
+        }
+
+        let client = AO3Client(
+            session: session,
+            cache: AO3Cache(storageStrategy: .memoryOnly),
+            cullRequestsOnOutage: false
+        )
+
+        // Single-page fetch (page 1)
+        let page1 = try await client.kudos.page(for: .work(id: 69441441))
+        #expect(page1.value.users.map(\.username) == ["whorn0524", "RazerPlayz"])
+        #expect(page1.value.guestCount == 54)
+        #expect(page1.value.totalUserCount == 3)
+        #expect(page1.value.totalCount == 57)
+        #expect(page1.value.currentPage == 1)
+        #expect(page1.value.totalPages == 2)
+        #expect(page1.value.hasNextPage == true)
+
+        // Multi-page bulk fetch via client.kudos.all
+        let allKudos = try await client.kudos.all(for: .work(id: 69441441))
+        #expect(allKudos.value.users.map(\.username) == ["whorn0524", "RazerPlayz", "third_reader"])
+        #expect(allKudos.value.guestCount == 54)
+        #expect(allKudos.value.totalUserCount == 3)
+        #expect(allKudos.value.totalCount == 57)
+
+        // Lazy AsyncSequence via client.kudos.pages
+        var streamedUsers: [String] = []
+        for try await loaded in client.kudos.pages(for: .work(id: 69441441), fallbackStrategy: .bypassCache) {
+            streamedUsers.append(contentsOf: loaded.value.users.map(\.username))
+        }
+        #expect(streamedUsers == ["whorn0524", "RazerPlayz", "third_reader"])
+
+        // Guest-only admin post kudos page
+        let guestOnly = try await client.kudos.page(for: .adminPost(id: 36906))
+        #expect(guestOnly.value.users.isEmpty)
+        #expect(guestOnly.value.guestCount == 1)
+        #expect(guestOnly.value.totalUserCount == 0)
+        #expect(guestOnly.value.totalCount == 1)
+
+        // Legacy JSON without pagination fields still decodes cleanly
+        let legacyJSON = #"{"target":{"work":{"id":42}},"users":[],"guestCount":7}"#
+        let decoded = try JSONDecoder().decode(AO3Kudos.self, from: Data(legacyJSON.utf8))
+        #expect(decoded.guestCount == 7)
+        #expect(decoded.totalUserCount == 0)
+        #expect(decoded.currentPage == 1)
+        #expect(decoded.totalPages == 1)
     }
 
     // MARK: - AO3CommentsAPI Polymorphic Targets

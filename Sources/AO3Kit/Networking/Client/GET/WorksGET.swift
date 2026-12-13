@@ -191,14 +191,97 @@ internal extension AO3Client {
 
     func fetchKudos(
         for target: AO3KudosTarget,
+        page: Int = 1,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3Kudos> {
-        try await fetchCachedItem(
-            endpoint: target.kudosEndpoint,
+        let resolvedPage = max(1, page)
+        guard let baseURL = target.kudosEndpoint.url(host: self.host, bypassAdultBlock: self.bypassAdultBlock),
+              var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
+            throw AO3ClientError.invalidEndpoint
+        }
+        var queryItems = components.queryItems?.filter { $0.name != "page" } ?? []
+        if resolvedPage > 1 {
+            queryItems.append(URLQueryItem(name: "page", value: String(resolvedPage)))
+        }
+        components.queryItems = queryItems.isEmpty ? nil : queryItems
+
+        guard let pagedURL = components.url else {
+            throw AO3ClientError.invalidURL
+        }
+
+        return try await fetchCachedItem(
+            url: pagedURL,
+            manualKey: "page-\(resolvedPage)",
             fallbackStrategy: fallbackStrategy
         ) { html in
             try AO3Parser.parseKudos(html: html, target: target)
         }
+    }
+
+    func fetchAllKudos(
+        for target: AO3KudosTarget,
+        maxPages: AO3PageLimit = .pages(10),
+        fallbackStrategy: AO3CacheFallbackStrategy = .useCache,
+        progressHandler: (@Sendable (_ currentPage: Int, _ totalPages: Int) -> Void)? = nil
+    ) async throws -> AO3Loaded<AO3Kudos> {
+        let pageLimit = maxPages.pageCount
+        guard pageLimit == nil || ((pageLimit ?? 1) > 0) else {
+            throw AO3ClientError.invalidEndpoint
+        }
+
+        var allUsers: [AO3AuthorLink] = []
+        var guestCount = 0
+        var totalUserCount = 0
+        var totalPages = 1
+        var currentPage = 1
+        var earliestCacheDate: Date? = nil
+        var anyFromCache = false
+        var anyStale = false
+
+        repeat {
+            try Task.checkCancellation()
+            let loaded = try await fetchKudos(
+                for: target,
+                page: currentPage,
+                fallbackStrategy: fallbackStrategy
+            )
+            let pageKudos = loaded.value
+            allUsers.append(contentsOf: pageKudos.users)
+            guestCount = max(guestCount, pageKudos.guestCount)
+            totalUserCount = max(totalUserCount, pageKudos.totalUserCount)
+            totalPages = pageKudos.totalPages
+
+            if case .cache(let cachedAt, let isStale) = loaded.source {
+                anyFromCache = true
+                if isStale { anyStale = true }
+                earliestCacheDate = earliestCacheDate.map { min($0, cachedAt) } ?? cachedAt
+            }
+
+            let effectiveTotal = pageLimit.map { min(totalPages, $0) } ?? totalPages
+            progressHandler?(currentPage, effectiveTotal)
+
+            if let limit = pageLimit, currentPage >= limit {
+                break
+            }
+            currentPage += 1
+        } while currentPage <= totalPages
+
+        let combinedSource: AO3DataSource = anyFromCache
+            ? .cache(cachedAt: earliestCacheDate ?? Date(), isStale: anyStale)
+            : .network
+        let aggregated = AO3Kudos(
+            target: target,
+            users: allUsers,
+            guestCount: guestCount,
+            totalUserCount: max(totalUserCount, allUsers.count),
+            currentPage: 1,
+            totalPages: 1
+        )
+        return AO3Loaded(
+            value: aggregated,
+            source: combinedSource,
+            cacheID: AO3CacheID(endpoint: target.kudosEndpoint)
+        )
     }
 
     func fetchWorkKudos(

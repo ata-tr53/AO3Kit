@@ -5,6 +5,18 @@ All notable changes to `AO3Kit` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Paginated Kudos Lists (`client.kudos.page`, `client.kudos.all`, `client.kudos.pages` & `AO3KudosPageSequence`):** Added full pagination support for `/works/:id/kudos` and `/admin_posts/:id/kudos` (50 registered users per page), including single-page fetching via `page(for:page:fallbackStrategy:)`, multi-page collection via `all(for:maxPages:fallbackStrategy:progressHandler:)`, and lazy `AsyncSequence` streaming via `pages(for:startingAt:maxPages:fallbackStrategy:)` (`AO3KudosPageSequence`) across both `AO3KudosTarget` and `AO3Kudoable` overloads.
+- **Kudos Pagination & Total Metadata on `AO3Kudos`:** Added `totalUserCount`, `currentPage`, `totalPages`, `hasNextPage`, and `totalCount` (`totalUserCount + guestCount`) to `AO3Kudos`, with backward-compatible `init` defaults and `Codable` decoding for legacy cached payloads.
+
+### Fixed
+- **Kudos List HTML Parsing (`AO3Parser.parseKudos`):** Updated `AO3Parser.parseKudos(html:target:)` to match AO3's actual `/works/:id/kudos` and `/admin_posts/:id/kudos` markup—parsing pagination links, total registered user counts from `<h2 class="heading">`, and guest kudos counts from `<h3 class="heading">` (with fallback to inline `div#kudos p.kudos` blocks), and handling guest-only pages without `<p class="kudos">`. Per-page cache entries are now keyed under `manualKey: "page-\(page)"` on `target.kudosEndpoint` so leaving kudos invalidates all cached pages.
+
+### Deprecated
+- **`client.kudos.list(for:page:fallbackStrategy:)`:** Deprecated in favor of `client.kudos.page(for:page:fallbackStrategy:)` (and `client.kudos.all` / `client.kudos.pages`) to align `AO3KudosAPI` with `AO3CommentsAPI`, `AO3NewsAPI`, `AO3WorksAPI`, and `AO3BookmarksAPI`.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

@@ -288,21 +288,21 @@ public struct AO3WorksAPI: Sendable {
     // MARK: Kudos List (Deprecated — moved to `client.kudos`)
 
     /// Fetches the list of registered users and guest kudos count for a work by ID (`/works/:id/kudos`).
-    @available(*, deprecated, message: "Use `client.kudos.list(for: .work(id:), fallbackStrategy:)` instead.")
+    @available(*, deprecated, message: "Use `client.kudos.page(for: .work(id:), page:fallbackStrategy:)` instead.")
     public func kudos(
         for workID: Int,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3Kudos> {
-        try await client.kudos.list(for: .work(id: workID), fallbackStrategy: fallbackStrategy)
+        try await client.kudos.page(for: .work(id: workID), fallbackStrategy: fallbackStrategy)
     }
 
     /// Fetches the kudos list for any `AO3FicModel`.
-    @available(*, deprecated, message: "Use `client.kudos.list(for:fallbackStrategy:)` instead.")
+    @available(*, deprecated, message: "Use `client.kudos.page(for:page:fallbackStrategy:)` instead.")
     public func kudos<Fic: AO3FicModel>(
         for fic: Fic,
         fallbackStrategy: AO3CacheFallbackStrategy = .useCache
     ) async throws -> AO3Loaded<AO3Kudos> {
-        try await client.kudos.list(for: fic, fallbackStrategy: fallbackStrategy)
+        try await client.kudos.page(for: fic, fallbackStrategy: fallbackStrategy)
     }
 
     // MARK: Comment Edit, Delete & Moderation (Deprecated — moved to `client.comments`)
