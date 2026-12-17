@@ -93,8 +93,32 @@ struct URLDissectionTests {
         #expect(chapterTarget.postCommentEndpoint.url()?.path == "/chapters/20/comments")
 
         let postTarget = AO3CommentTarget.adminPost(id: 30)
-        #expect(postTarget.commentsEndpoint.url()?.path == "/admin_posts/30/comments")
+        let postCommentsURL = try #require(postTarget.commentsEndpoint.url())
+        #expect(postCommentsURL.path == "/admin_posts/30/comments")
+        #expect(URLComponents(url: postCommentsURL, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "show_comments", value: "true")) == true)
         #expect(postTarget.postCommentEndpoint.url()?.path == "/admin_posts/30/comments")
+
+        let workChapterComments = AO3Endpoint.work(id: 10, route: .chapters(.comments(chapterID: 20, action: .index)))
+        let workChapterCommentsURL = try #require(workChapterComments.url())
+        #expect(workChapterCommentsURL.path == "/works/10/chapters/20/comments")
+        #expect(URLComponents(url: workChapterCommentsURL, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "show_comments", value: "true")) == true)
+        #expect(AO3Client.dissect(url: workChapterCommentsURL) == workChapterComments)
+
+        var adminPostComponents = URLComponents()
+        adminPostComponents.scheme = "https"
+        adminPostComponents.host = AO3Host.main.rawValue
+        adminPostComponents.path = "/admin_posts/30"
+        adminPostComponents.queryItems = [URLQueryItem(name: "show_comments", value: "true")]
+        let adminPostShowCommentsURL = try #require(adminPostComponents.url)
+        #expect(AO3Client.dissect(url: adminPostShowCommentsURL) == .news(id: 30, route: .comments(.index)))
+
+        var workChapterComponents = URLComponents()
+        workChapterComponents.scheme = "https"
+        workChapterComponents.host = AO3Host.main.rawValue
+        workChapterComponents.path = "/works/10/chapters/20"
+        workChapterComponents.queryItems = [URLQueryItem(name: "show_comments", value: "true")]
+        let workChapterShowCommentsURL = try #require(workChapterComponents.url)
+        #expect(AO3Client.dissect(url: workChapterShowCommentsURL) == workChapterComments)
 
         let commentTarget = AO3CommentTarget.comment(id: 40)
         #expect(commentTarget.commentsEndpoint.url()?.path == "/comments/40")

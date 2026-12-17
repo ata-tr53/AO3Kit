@@ -17,7 +17,7 @@ import OSLog
 
 @Observable
 public final class AO3Client: Sendable {
-    public static let version = AO3KitVersion(0, 5, 0)
+    public static let version = AO3KitVersion(0, 5, 1)
     
     #if DEBUG
     private static let didWarnDefaultUserAgent = Mutex<Bool>(false)

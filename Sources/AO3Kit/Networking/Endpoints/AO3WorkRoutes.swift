@@ -91,9 +91,12 @@ public enum AO3WorkRoute: AO3EndpointRoute {
 
     public var queryItems: [URLQueryItem] {
         switch self {
-        case .comments(.index): return [URLQueryItem(name: "show_comments", value: "true")]
-        case .fullWork: return [URLQueryItem(name: "view_full_work", value: "true")]
-        default: return []
+        case .comments(.index), .chapters(.comments(_, .index)):
+            return [URLQueryItem(name: "show_comments", value: "true")]
+        case .fullWork:
+            return [URLQueryItem(name: "view_full_work", value: "true")]
+        default:
+            return []
         }
     }
 
@@ -139,7 +142,12 @@ public enum AO3WorkRoute: AO3EndpointRoute {
             if rest[0] == "update_positions" { return .chapters(.updatePositions) }
             if let cid = Int(rest[0]) {
                 let cRest = Array(rest.dropFirst())
-                guard let sub = cRest.first else { return .chapter(id: cid) }
+                guard let sub = cRest.first else {
+                    if queryItems?.contains(where: { $0.name == "show_comments" && $0.value == "true" }) == true {
+                        return .chapters(.comments(chapterID: cid, action: .index))
+                    }
+                    return .chapter(id: cid)
+                }
                 switch sub {
                 case "edit": return .chapters(.edit(id: cid))
                 case "preview": return .chapters(.preview(id: cid))

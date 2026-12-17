@@ -81,10 +81,20 @@ public enum AO3NewsRoute: AO3EndpointRoute {
         }
     }
 
-    public var queryItems: [URLQueryItem] { [] }
+    public var queryItems: [URLQueryItem] {
+        if case .comments(.index) = self {
+            return [URLQueryItem(name: "show_comments", value: "true")]
+        }
+        return []
+    }
 
-    public static func dissect(remainder: [String]) -> AO3NewsRoute {
-        guard let first = remainder.first else { return .main }
+    public static func dissect(remainder: [String], queryItems: [URLQueryItem]? = nil) -> AO3NewsRoute {
+        guard let first = remainder.first else {
+            if queryItems?.contains(where: { $0.name == "show_comments" && $0.value == "true" }) == true {
+                return .comments(.index)
+            }
+            return .main
+        }
         let rest = Array(remainder.dropFirst())
         switch first {
         case "edit": return .edit

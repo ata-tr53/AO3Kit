@@ -33,7 +33,7 @@ Add `AO3Kit` to your `Package.swift` dependencies (pin to minor versions during 
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.5.0"))
+    .package(url: "https://github.com/ata-tr53/AO3Kit.git", .upToNextMinor(from: "0.5.1"))
 ]
 ```
 
@@ -142,7 +142,7 @@ let status = try await client.status.currentStatus()
 | --- | --- |
 | `client.works` | Work metadata, chapters, full works, downloads, hit counts, external works, and Work/Chapter CRUD (post, edit, edit tags, post draft, delete, import, single/batch/pseud-scoped orphan, reorder). |
 | `client.comments` | Polymorphic comment reading, authenticated & guest posting (`AO3CommentAuthor`), replies, editing, deleting, moderation (freeze/unfreeze, spam/ham, approve/reject), and unreviewed queues across works, chapters, admin posts, threads, and tags. |
-| `client.kudos` | Listing and leaving kudos (`AO3KudosResult`) across works and AO3 Admin Posts. |
+| `client.kudos` | Paginated kudos lists (`page`, `all`, `pages`) and leaving kudos (`AO3KudosResult`) across works and AO3 Admin Posts. |
 | `client.bookmarks` | Paginated & streamed bookmarks (user, pseud, collection, tag, global recent, filtered), short bookmark previews across works/series/external works, single bookmark fetch, external-work bookmarking, CRUD, and adding bookmarks to collections. |
 | `client.users` | Public user profiles, pseuds, user & pseud series, and user collections. |
 | `client.collections` | Collection profiles, subcollections, browsing, open challenges, fandoms, tags, people/participants, prompts/requests, and join/leave. |

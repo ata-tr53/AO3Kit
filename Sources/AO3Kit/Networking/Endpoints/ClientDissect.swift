@@ -186,7 +186,7 @@ extension AO3Client {
             if first == "drafts" { return .news(id: nil, route: .drafts) }
             if first == "new" { return .news(id: nil, route: .new) }
             guard let id = Int(first) else { return .unknown }
-            return .news(id: id, route: AO3NewsRoute.dissect(remainder: Array(remainder.dropFirst())))
+            return .news(id: id, route: AO3NewsRoute.dissect(remainder: Array(remainder.dropFirst()), queryItems: queryItems))
 
         // MARK: Media, Fandoms, Wrangling & Tag Sets
         case "media":
